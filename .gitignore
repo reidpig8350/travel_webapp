@@ -37,6 +37,7 @@ yarn-error.log*
 # GCP Service Account keys
 *service_account*.json
 *-credentials.json
+oauth_client_secret.json
 
 # vercel
 .vercel

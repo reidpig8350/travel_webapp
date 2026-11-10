@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MapPin, Database, Settings, Calendar, ChevronDown } from 'lucide-react';
+import { MapPin, Database, Settings, Calendar, ChevronDown, LogOut } from 'lucide-react';
 import { WeatherInfo } from '@/types';
 
 interface HeaderProps {
@@ -31,6 +31,19 @@ export default function Header({
 }: HeaderProps) {
   const [taipeiTime, setTaipeiTime] = useState<string>('');
   const [currentDateStr, setCurrentDateStr] = useState<string>('');
+  const [currentUser, setCurrentUser] = useState<{ email: string; name?: string; picture?: string } | null>(null);
+
+  useEffect(() => {
+    // 取得當前 Google 登入使用者資訊
+    fetch('/api/auth/me')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data?.authenticated && data.user) {
+          setCurrentUser(data.user);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const updateClocks = () => {
@@ -134,6 +147,37 @@ export default function Header({
               />
               <Settings className="w-3 h-3 text-slate-400" />
             </button>
+
+            {/* Google 登入使用者頭像與登出按鈕 */}
+            {currentUser && (
+              <div className="flex items-center gap-1.5 pl-1.5 border-l border-slate-200 shrink-0">
+                {currentUser.picture ? (
+                  <img
+                    src={currentUser.picture}
+                    alt={currentUser.name || currentUser.email}
+                    className="w-6 h-6 rounded-full border border-sky-200 object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-6 h-6 rounded-full bg-sky-100 border border-sky-300 text-sky-700 text-[10px] font-bold flex items-center justify-center">
+                    {(currentUser.name || currentUser.email).charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <span
+                  className="hidden xl:inline text-xs font-semibold text-slate-700 max-w-[100px] truncate"
+                  title={currentUser.email}
+                >
+                  {currentUser.name || currentUser.email.split('@')[0]}
+                </span>
+                <a
+                  href="/api/auth/logout"
+                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  title="登出 Google 帳號"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
           </div>
         </div>
 
