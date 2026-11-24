@@ -6,5 +6,5 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
   }
-  return NextResponse.json({ authenticated: true, user });
+  return NextResponse.json({ authenticated: true, user: { email: user.email, name: user.name, picture: user.picture } });
 }

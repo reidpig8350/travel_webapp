@@ -1,46 +1,32 @@
 import { NextResponse } from 'next/server';
-import { getExpenses, addExpense } from '@/lib/googleSheets';
-import { ExpenseItem } from '@/types';
+import { repositories } from '@/lib/repositories';
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const trip = searchParams.get('trip') || undefined;
-    const data = await getExpenses(trip);
-    return NextResponse.json(data);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to fetch expenses' }, { status: 500 });
+    const { trip, expenses } = await repositories(searchParams.get('trip') || undefined);
+    return NextResponse.json({ items: await expenses.listExpenses(), currentTrip: trip.name,
+      dataSourceType: trip.dataSource?.type === 'GOOGLE_SHEET' ? 'google_sheet' : 'app_db',
+      source: trip.dataSource?.type === 'GOOGLE_SHEET' ? 'google_sheets' : 'app_db' });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Failed to fetch expenses' }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
     const body = await req.json();
-    const trip = body.trip || searchParams.get('trip') || undefined;
-
-    // 格式化記帳資料
-    const expense: Omit<ExpenseItem, 'rowIndex'> = {
-      id: `EXP-${Date.now()}`,
-      timestamp: body.timestamp || new Date().toLocaleString('zh-TW', { hour12: false }),
-      item: body.item || '未命名消費',
-      category: body.category || '其他',
-      amount_orig: Number(body.amount_orig) || 0,
-      currency: body.currency || 'EUR',
-      rate_to_twd: Number(body.rate_to_twd) || 35.0,
-      amount_twd: Math.round((Number(body.amount_orig) || 0) * (Number(body.rate_to_twd) || 35.0)),
-      payment_type: body.payment_type || 'Apple Pay',
-      lat: body.lat ? Number(body.lat) : null,
-      lng: body.lng ? Number(body.lng) : null,
-      location_name: body.location_name || '',
-      notes: body.notes || '',
-      photo_url: body.photo_url || '',
-    };
-
-    const saved = await addExpense(expense, trip);
+    const { expenses } = await repositories(body.trip);
+    const amount = Number(body.amount_orig) || 0;
+    const rate = Number(body.rate_to_twd) || 35;
+    const saved = await expenses.addExpense({ timestamp: body.timestamp || new Date().toISOString(),
+      item: body.item || '未命名消費', category: body.category || '其他', amount_orig: amount,
+      currency: body.currency || 'EUR', rate_to_twd: rate, amount_twd: Math.round(amount * rate),
+      payment_type: body.payment_type || 'Apple Pay', lat: body.lat == null ? null : Number(body.lat),
+      lng: body.lng == null ? null : Number(body.lng), location_name: body.location_name || '',
+      notes: body.notes || '', photo_url: body.photo_url || '' });
     return NextResponse.json(saved, { status: 201 });
-  } catch (err: any) {
-    console.error('Failed to add expense:', err);
-    return NextResponse.json({ error: err.message || 'Failed to record expense' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Failed to record expense' }, { status: 500 });
   }
 }

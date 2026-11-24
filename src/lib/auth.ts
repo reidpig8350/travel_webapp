@@ -57,10 +57,9 @@ export function isEmailAllowed(email: string): boolean {
     .map(e => e.trim().toLowerCase())
     .filter(Boolean);
 
-  // 若未設定任何白名單，預設禁止存取以確保安全
+  // 商業化模式不設定白名單即開放 Google 帳號註冊；若設定則維持私人部署限制
   if (allowed.length === 0) {
-    console.warn('ALLOWED_EMAILS is not configured or empty.');
-    return false;
+    return true;
   }
 
   const normalized = email.trim().toLowerCase();
@@ -100,8 +99,8 @@ export async function handleGoogleCallback(
     const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
     const { data } = await oauth2.userinfo.get();
 
-    if (!data.email) {
-      return { allowed: false, error: '無法取得 Google 帳號 Email 資訊' };
+    if (!data.email || !data.id || data.verified_email === false) {
+      return { allowed: false, error: '無法取得 Google 帳號識別資訊' };
     }
 
     const email = data.email.toLowerCase().trim();
@@ -114,6 +113,7 @@ export async function handleGoogleCallback(
     return {
       allowed: true,
       user: {
+        googleSub: data.id,
         email,
         name: data.name || email.split('@')[0],
         picture: data.picture || '',

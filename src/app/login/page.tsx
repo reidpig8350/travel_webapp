@@ -33,8 +33,8 @@ function LoginContent() {
               <Lock className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-800">私人行程存取驗證</h2>
-              <p className="text-xs text-slate-500">僅供受邀之旅伴成員存取</p>
+              <h2 className="text-sm font-bold text-slate-800">登入並建立旅行</h2>
+              <p className="text-xs text-slate-500">每趟旅行都可選擇資料存放位置</p>
             </div>
           </div>
 
@@ -50,7 +50,7 @@ function LoginContent() {
                     <span className="font-mono font-bold bg-white/70 px-1.5 py-0.5 rounded border border-rose-200 text-rose-900">
                       {unauthorizedEmail || '此帳號'}
                     </span>{' '}
-                    不在本次旅行的受邀名單中。請聯繫旅伴將您的 Gmail 加入授權，或切換至已登記的帳號。
+                    不在此部署的允許名單中。請切換至已登記的帳號。
                   </p>
                 </div>
               </div>
@@ -71,7 +71,7 @@ function LoginContent() {
 
           {/* 說明文字 */}
           <p className="text-slate-600 text-xs leading-relaxed mb-6">
-            本系統串接 Google Sheets 雲端資料庫與私人足跡紀錄，請點擊下方按鈕以受邀的 Google 帳號完成身分驗證。
+            使用 Google 帳號登入後，可選擇 App 內建資料庫或自己的 Google Sheet 儲存旅行資料。
           </p>
 
           {/* Google 登入按鈕 */}
@@ -105,7 +105,7 @@ function LoginContent() {
           {/* 隱私與安全性註釋 */}
           <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] text-slate-600">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            <span>僅讀取公開基本資料與電子郵件進行白名單比對</span>
+            <span>登入僅讀取基本資料；使用 Google Sheet 時會另行請求授權</span>
           </div>
         </div>
 

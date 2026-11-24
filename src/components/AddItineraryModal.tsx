@@ -2,12 +2,12 @@
 
 import React, { useState } from 'react';
 import { X, Plus, MapPin, Search, Calendar, Clock, DollarSign, Tag, FileText } from 'lucide-react';
-import { ItineraryItem } from '@/types';
+import { NewItineraryItem } from '@/types';
 
 interface AddItineraryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAdd: (newItem: Omit<ItineraryItem, 'rowIndex'>) => Promise<void>;
+  onAdd: (newItem: NewItineraryItem) => Promise<void>;
   defaultDate?: string;
 }
 
@@ -17,7 +17,7 @@ export default function AddItineraryModal({
   onAdd,
   defaultDate,
 }: AddItineraryModalProps) {
-  const [formData, setFormData] = useState<Omit<ItineraryItem, 'rowIndex'>>({
+  const [formData, setFormData] = useState<NewItineraryItem>({
     date: defaultDate || new Date().toISOString().split('T')[0],
     time: '10:00',
     country: '奧地利',
@@ -36,7 +36,7 @@ export default function AddItineraryModal({
 
   if (!isOpen) return null;
 
-  const handleChange = (field: keyof Omit<ItineraryItem, 'rowIndex'>, value: any) => {
+  const handleChange = (field: keyof NewItineraryItem, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 

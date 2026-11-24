@@ -87,7 +87,7 @@ export default function Header({
               EuroTrip
             </h1>
 
-            {/* 旅行（Google Sheet 分頁）切換選單 */}
+            {/* 旅行切換選單 */}
             <div className="relative flex items-center min-w-0">
               <select
                 value={currentTrip}
@@ -98,8 +98,8 @@ export default function Header({
                     onSelectTrip(e.target.value);
                   }
                 }}
-                aria-label="切換旅行分頁"
-                title="切換不同的 Google Sheet 旅行分頁"
+                aria-label="切換旅行"
+                title="切換旅行"
                 className="appearance-none pl-2.5 pr-6 py-1 rounded-xl bg-sky-50/80 hover:bg-sky-100/80 border border-sky-200 text-sky-900 font-bold text-xs cursor-pointer transition-colors truncate max-w-[140px] sm:max-w-[200px] focus:outline-none focus:ring-2 focus:ring-sky-300"
               >
                 {tripList.map(trip => (
@@ -107,13 +107,13 @@ export default function Header({
                     🗂️ {trip}
                   </option>
                 ))}
-                <option value="__MANAGE_TRIPS__">➕ 新增 / 管理旅行分頁...</option>
+                <option value="__MANAGE_TRIPS__">➕ 新增 / 管理旅行...</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-sky-600 pointer-events-none absolute right-2" />
             </div>
           </div>
 
-          {/* 右上角：手機狀態列風格 24h 台北時間 + Google Sheets 設定 */}
+          {/* 右上角：手機狀態列風格 24h 台北時間 + 資料來源設定 */}
           <div className="flex items-center gap-2 shrink-0">
             {taipeiTime && (
               <div
@@ -134,11 +134,11 @@ export default function Header({
                   ? 'bg-sky-50/80 border-sky-200 text-sky-800 hover:bg-sky-100'
                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
-              title="Google Sheet 同步與旅行分頁設定"
+              title="旅行與資料來源設定"
             >
               <Database className="w-3.5 h-3.5 text-sky-600" />
               <span className="hidden md:inline">
-                {isGoogleConnected ? 'Google Sheets' : '示範模式'}
+                {isGoogleConnected ? 'Google Sheet' : 'App DB'}
               </span>
               <span
                 className={`w-1.5 h-1.5 rounded-full ${

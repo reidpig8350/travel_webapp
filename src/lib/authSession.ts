@@ -2,6 +2,7 @@
 export const AUTH_COOKIE_NAME = 'euro_trip_auth_session';
 
 export interface UserSession {
+  googleSub: string;
   email: string;
   name?: string;
   picture?: string;
@@ -9,11 +10,9 @@ export interface UserSession {
 }
 
 function getSecretKey(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    'euro_trip_fallback_secret_key_32_bytes_long_string'
-  );
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret && process.env.NODE_ENV === 'production') throw new Error('AUTH_SECRET is required in production');
+  return secret || 'development_only_secret_replace_before_deploy';
 }
 
 // 產生 HMAC-SHA256 簽名金鑰
@@ -125,7 +124,7 @@ export async function verifySessionToken(token: string | undefined | null): Prom
     const session: UserSession = JSON.parse(payloadJson);
 
     // 檢查過期
-    if (!session.exp || Date.now() > session.exp) {
+    if (!session.googleSub || !session.exp || Date.now() > session.exp) {
       return null;
     }
 

@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# 🥐 EuroTrip GCP Cloud Run 自動部署腳本
+# 🥐 EuroTrip GCP Cloud Run 自動部署腳本 (Cloud Firestore 版)
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
 SERVICE_NAME="euro-trip"
 REGION="asia-east1" # 可改為 europe-west1 (歐洲法蘭克福) 或其他區域
+
+required=(AUTH_SECRET_SECRET SHEET_TOKEN_ENCRYPTION_KEY_SECRET GOOGLE_CLIENT_ID_SECRET GOOGLE_CLIENT_SECRET_SECRET APP_BASE_URL)
+for key in "${required[@]}"; do
+  if [ -z "${!key:-}" ]; then
+    echo "❌ 請先設定 $key；部署需要 Secret Manager 與正式 OAuth callback 網址。"
+    exit 1
+  fi
+done
 
 echo "🚀 開始準備部署 ${SERVICE_NAME} 到 GCP Cloud Run..."
 
@@ -33,6 +41,8 @@ gcloud run deploy "$SERVICE_NAME" \
   --source . \
   --platform managed \
   --region "$REGION" \
+  --update-secrets "AUTH_SECRET=${AUTH_SECRET_SECRET}:latest,SHEET_TOKEN_ENCRYPTION_KEY=${SHEET_TOKEN_ENCRYPTION_KEY_SECRET}:latest,GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID_SECRET}:latest,GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET_SECRET}:latest" \
+  --update-env-vars "GCP_PROJECT_ID=${PROJECT_ID},GOOGLE_OAUTH_REDIRECT_URI=${APP_BASE_URL}/api/auth/callback/google,GOOGLE_SHEETS_REDIRECT_URI=${APP_BASE_URL}/api/auth/google-sheets/callback" \
   --allow-unauthenticated \
   --memory 512Mi \
   --cpu 1 \

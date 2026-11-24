@@ -1,18 +1,16 @@
 import { NextResponse } from 'next/server';
-import { reorderItinerary } from '@/lib/googleSheets';
+import { repositories } from '@/lib/repositories';
 
 export async function POST(req: Request) {
   try {
-    const { sourceIndex, destinationIndex, trip } = await req.json();
-
-    if (sourceIndex === undefined || destinationIndex === undefined) {
-      return NextResponse.json({ error: 'sourceIndex and destinationIndex are required' }, { status: 400 });
+    const { sourceId, destinationId, trip } = await req.json();
+    if (typeof sourceId !== 'string' || typeof destinationId !== 'string') {
+      return NextResponse.json({ error: 'sourceId and destinationId are required' }, { status: 400 });
     }
-
-    await reorderItinerary(Number(sourceIndex), Number(destinationIndex), trip);
-    return NextResponse.json({ success: true, message: 'Reordered successfully' });
-  } catch (err: any) {
-    console.error('Reorder error:', err);
-    return NextResponse.json({ error: err.message || 'Failed to reorder' }, { status: 500 });
+    const { itinerary } = await repositories(trip);
+    await itinerary.reorder(sourceId, destinationId);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Failed to reorder' }, { status: 500 });
   }
 }

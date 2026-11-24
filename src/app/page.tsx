@@ -9,10 +9,10 @@ import EditItineraryModal from '@/components/EditItineraryModal';
 import AddItineraryModal from '@/components/AddItineraryModal';
 import ExpenseModal from '@/components/ExpenseModal';
 import ExpensesListModal from '@/components/ExpensesListModal';
-import SheetSettingsModal from '@/components/SheetSettingsModal';
+import DataSourceSettingsModal from '@/components/DataSourceSettingsModal';
 import FloatingActionButton from '@/components/FloatingActionButton';
 import ShoppingModal from '@/components/ShoppingModal';
-import { ItineraryItem, ExpenseItem, WeatherInfo, ExchangeRates } from '@/types';
+import { ItineraryItem, NewItineraryItem, ExpenseItem, WeatherInfo, ExchangeRates } from '@/types';
 
 // 動態載入 Leaflet 地圖，防止 SSR Hydration 錯誤
 const InteractiveMap = dynamic(() => import('@/components/InteractiveMap'), {
@@ -33,6 +33,10 @@ export default function Home() {
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [currentTrip, setCurrentTrip] = useState<string>('歐洲行_2026');
   const [availableTrips, setAvailableTrips] = useState<string[]>(['歐洲行_2026']);
+  const [tripEntries, setTripEntries] = useState<{ id: string; name: string; dataSourceType: 'app_db' | 'google_sheet'; spreadsheetUrl?: string | null }[]>([]);
+  const [currentTripId, setCurrentTripId] = useState<string | null>(null);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [startupError, setStartupError] = useState('');
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [userCity, setUserCity] = useState<string>('定位中...');
   const [isLocating, setIsLocating] = useState<boolean>(true);
@@ -133,6 +137,8 @@ export default function Home() {
         if (data.currentTrip) {
           setCurrentTrip(data.currentTrip);
         }
+        if (data.currentTripId) setCurrentTripId(data.currentTripId);
+        if (Array.isArray(data.trips)) setTripEntries(data.trips);
         if (Array.isArray(data.availableTrips) && data.availableTrips.length > 0) {
           setAvailableTrips(data.availableTrips);
         }
@@ -190,11 +196,33 @@ export default function Home() {
         typeof window !== 'undefined'
           ? window.localStorage.getItem(ACTIVE_TRIP_STORAGE_KEY) || undefined
           : undefined;
-      await Promise.all([fetchItinerary(savedTrip), fetchExpenses(savedTrip), fetchRates()]);
+      const sources = await fetch('/api/data-sources');
+      if (sources.ok) {
+        const data = await sources.json();
+        setTripEntries(data.trips || []);
+        setAvailableTrips((data.trips || []).map((trip: { name: string }) => trip.name));
+        if (!data.trips?.length) {
+          setNeedsOnboarding(true);
+          setIsSettingsOpen(true);
+          await fetchRates();
+          setIsLoading(false);
+          return;
+        }
+        const selected = data.trips.find((trip: { name: string }) => trip.name === savedTrip) || data.trips[0];
+        await Promise.all([fetchItinerary(selected.id), fetchExpenses(selected.id), fetchRates()]);
+      } else {
+        const data = await sources.json().catch(() => ({}));
+        setStartupError(data.error || '無法讀取資料庫設定');
+      }
       setIsLoading(false);
     }
     init();
   }, [fetchItinerary, fetchExpenses, fetchRates]);
+
+  useEffect(() => {
+    const open = new URLSearchParams(window.location.search).has('sheets');
+    if (open) queueMicrotask(() => setIsSettingsOpen(true));
+  }, []);
 
   // 切換旅行分頁
   const handleSelectTrip = useCallback(
@@ -224,20 +252,24 @@ export default function Home() {
   // 拖拉排序（樂觀更新 + 後端同步）
   const handleReorder = async (sourceIndex: number, destinationIndex: number) => {
     const nextList = [...itinerary];
+    const sourceId = itinerary[sourceIndex]?.id;
+    const destinationId = itinerary[destinationIndex]?.id;
+    if (!sourceId || !destinationId) return;
     const [moved] = nextList.splice(sourceIndex, 1);
     nextList.splice(destinationIndex, 0, moved);
     setItinerary(nextList);
 
     try {
-      await fetch('/api/itinerary/reorder', {
+      const res = await fetch('/api/itinerary/reorder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sourceIndex, destinationIndex, trip: currentTrip }),
+        body: JSON.stringify({ sourceId, destinationId, trip: currentTripId }),
       });
+      if (!res.ok) throw new Error('Reorder failed');
     } catch (err) {
       console.error('Failed to sync reorder to server:', err);
       // 失敗時重新獲取保證一致
-      fetchItinerary(currentTrip);
+      fetchItinerary(currentTripId || undefined);
     }
   };
 
@@ -246,12 +278,12 @@ export default function Home() {
     const res = await fetch('/api/itinerary', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...updated, trip: currentTrip }),
+      body: JSON.stringify({ ...updated, trip: currentTripId }),
     });
     if (!res.ok) throw new Error('儲存失敗');
 
     setItinerary(prev =>
-      prev.map(item => (item.rowIndex === updated.rowIndex ? updated : item))
+      prev.map(item => (item.id === updated.id ? updated : item))
     );
   };
 
@@ -262,28 +294,28 @@ export default function Home() {
 
     // 樂觀更新
     setItinerary(prev =>
-      prev.map(item => (item.rowIndex === spot.rowIndex ? updatedSpot : item))
+      prev.map(item => (item.id === spot.id ? updatedSpot : item))
     );
 
     try {
       const res = await fetch('/api/itinerary', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...updatedSpot, trip: currentTrip }),
+        body: JSON.stringify({ ...updatedSpot, trip: currentTripId }),
       });
       if (!res.ok) throw new Error('更新完成狀態失敗');
     } catch (err) {
       console.error('Failed to toggle completion status:', err);
-      fetchItinerary(currentTrip);
+      fetchItinerary(currentTripId || undefined);
     }
   };
 
   // 新增行程點
-  const handleAddItinerary = async (newItem: Omit<ItineraryItem, 'rowIndex'>) => {
+  const handleAddItinerary = async (newItem: NewItineraryItem) => {
     const res = await fetch('/api/itinerary', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...newItem, trip: currentTrip }),
+      body: JSON.stringify({ ...newItem, trip: currentTripId }),
     });
     if (!res.ok) throw new Error('新增失敗');
     const created = await res.json();
@@ -292,13 +324,9 @@ export default function Home() {
 
   // 刪除行程點（樂觀更新 + 後端持久化）
   const handleDeleteItinerary = async (spot: ItineraryItem) => {
-    // 樂觀更新：從前端即時移除，並重新計算 rowIndex
-    setItinerary(prev => {
-      const remaining = prev.filter(item => item.rowIndex !== spot.rowIndex);
-      return remaining.map((item, idx) => ({ ...item, rowIndex: idx + 2 }));
-    });
+    setItinerary(prev => prev.filter(item => item.id !== spot.id));
 
-    if (selectedSpot?.rowIndex === spot.rowIndex) {
+    if (selectedSpot?.id === spot.id) {
       setSelectedSpot(null);
     }
 
@@ -306,12 +334,12 @@ export default function Home() {
       const res = await fetch('/api/itinerary', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rowIndex: spot.rowIndex, trip: currentTrip }),
+        body: JSON.stringify({ id: spot.id, trip: currentTripId }),
       });
       if (!res.ok) throw new Error('刪除行程失敗');
     } catch (err) {
       console.error('Failed to delete itinerary spot:', err);
-      fetchItinerary(currentTrip);
+      fetchItinerary(currentTripId || undefined);
       alert('刪除行程失敗，已重新載入最新行程');
     }
   };
@@ -348,6 +376,7 @@ export default function Home() {
 
       {/* 主地圖區塊 */}
       <main className="max-w-6xl mx-auto px-4 w-full flex-1">
+        {startupError && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">資料來源載入失敗：{startupError}</div>}
         <div className="mt-3">
           <InteractiveMap
             itinerary={displayedItinerary}
@@ -445,17 +474,23 @@ export default function Home() {
       />
 
       {/* Google Sheets 連線設定與多旅行分頁管理 Modal */}
-      <SheetSettingsModal
+      <DataSourceSettingsModal
         isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        isGoogleConnected={isGoogleConnected}
+        onClose={() => { if (!needsOnboarding) setIsSettingsOpen(false); }}
+        needsOnboarding={needsOnboarding}
         currentTrip={currentTrip}
-        availableTrips={availableTrips}
-        onSelectTrip={handleSelectTrip}
-        onRefreshData={targetTrip => {
-          const tripToFetch = targetTrip || currentTrip;
-          fetchItinerary(tripToFetch);
-          fetchExpenses(tripToFetch);
+        currentTripId={currentTripId}
+        trips={tripEntries}
+        onCreated={async trip => {
+          setNeedsOnboarding(false);
+          setIsSettingsOpen(false);
+          const response = await fetch('/api/data-sources');
+          if (response.ok) {
+            const data = await response.json();
+            setTripEntries(data.trips || []);
+            setAvailableTrips((data.trips || []).map((item: { name: string }) => item.name));
+          }
+          await handleSelectTrip(trip);
         }}
       />
 
@@ -464,7 +499,7 @@ export default function Home() {
         <p className="flex items-center justify-center gap-1.5 font-medium">
           <span>🥐 歐洲旅行萬用小手冊</span>
           <span>·</span>
-          <span>Google Sheets 多旅行分頁雲端資料庫</span>
+          <span>App DB 或自有 Google Sheet</span>
           <span>·</span>
           <span>Powered by GCP Cloud Run</span>
         </p>

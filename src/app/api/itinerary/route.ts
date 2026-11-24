@@ -1,83 +1,58 @@
 import { NextResponse } from 'next/server';
-import {
-  getItinerary,
-  addItineraryRow,
-  updateItineraryRow,
-  deleteItineraryRow,
-} from '@/lib/googleSheets';
+import { repositories } from '@/lib/repositories';
+import { listOwnedTrips, sourceType } from '@/lib/trips';
+
+function failure(error: unknown) {
+  const message = error instanceof Error ? error.message : 'Request failed';
+  const status = message === 'Unauthorized' ? 401 : message.includes('not found') ? 404 : 500;
+  return NextResponse.json({ error: message }, { status });
+}
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const trip = searchParams.get('trip') || undefined;
-    const data = await getItinerary(trip);
-    return NextResponse.json(data);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to fetch itinerary' }, { status: 500 });
-  }
+    const { trip, itinerary, userId } = await repositories(searchParams.get('trip') || undefined);
+    const [items, trips] = await Promise.all([itinerary.list(), listOwnedTrips(userId)]);
+    return NextResponse.json({ items, source: sourceType(trip) === 'GOOGLE_SHEET' ? 'google_sheets' : 'app_db',
+      dataSourceType: sourceType(trip) === 'GOOGLE_SHEET' ? 'google_sheet' : 'app_db',
+      currentTrip: trip.name, currentTripId: trip.id, availableTrips: trips.map(item => item.name),
+      trips: trips.map(item => ({ id: item.id, name: item.name,
+        dataSourceType: item.dataSource?.type === 'GOOGLE_SHEET' ? 'google_sheet' : 'app_db',
+        spreadsheetUrl: item.dataSource?.connection?.spreadsheetId
+          ? `https://docs.google.com/spreadsheets/d/${item.dataSource.connection.spreadsheetId}/edit` : null })) });
+  } catch (error) { return failure(error); }
 }
 
 export async function POST(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
     const body = await req.json();
-    const { trip: bodyTrip, ...itemData } = body;
-    const trip = bodyTrip || searchParams.get('trip') || undefined;
-    const newItem = await addItineraryRow(itemData, trip);
-    return NextResponse.json(newItem, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to add item' }, { status: 500 });
-  }
+    const { itinerary } = await repositories(body.trip);
+    if (!body.spot_name || !body.date) return NextResponse.json({ error: 'date and spot_name are required' }, { status: 400 });
+    const item = await itinerary.add({ date: body.date, time: body.time || '', country: body.country || '',
+      city: body.city || '', spot_name: body.spot_name, category: body.category || '景點',
+      lat: Number(body.lat) || 0, lng: Number(body.lng) || 0, ticket_status: body.ticket_status || '',
+      cost_estimate: Number(body.cost_estimate) || 0, notes: body.notes || '', completed: Boolean(body.completed) });
+    return NextResponse.json(item, { status: 201 });
+  } catch (error) { return failure(error); }
 }
 
 export async function PUT(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
     const body = await req.json();
-    const { rowIndex, trip: bodyTrip, ...updates } = body;
-    const trip = bodyTrip || searchParams.get('trip') || undefined;
-    if (!rowIndex) {
-      return NextResponse.json({ error: 'rowIndex is required for updating' }, { status: 400 });
-    }
-    await updateItineraryRow(rowIndex, updates, trip);
+    if (typeof body.id !== 'string') return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    const { itinerary } = await repositories(body.trip);
+    const { id, trip, rowIndex, ...changes } = body;
+    await itinerary.update(id, changes);
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to update item' }, { status: 500 });
-  }
+  } catch (error) { return failure(error); }
 }
 
 export async function DELETE(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    let rowIndex: number | undefined;
-    let trip: string | undefined;
-
-    try {
-      const body = await req.json();
-      if (body && body.rowIndex) {
-        rowIndex = Number(body.rowIndex);
-      }
-      if (body && body.trip) {
-        trip = body.trip;
-      }
-    } catch {
-      // 若無 JSON body，改讀取 query string
-    }
-
-    if (!rowIndex && searchParams.get('rowIndex')) {
-      rowIndex = Number(searchParams.get('rowIndex'));
-    }
-    if (!trip && searchParams.get('trip')) {
-      trip = searchParams.get('trip') || undefined;
-    }
-
-    if (!rowIndex) {
-      return NextResponse.json({ error: 'rowIndex is required for deletion' }, { status: 400 });
-    }
-
-    await deleteItineraryRow(rowIndex, trip);
-    return NextResponse.json({ success: true, message: 'Deleted successfully' });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to delete item' }, { status: 500 });
-  }
+    const body = await req.json();
+    if (typeof body.id !== 'string') return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    const { itinerary } = await repositories(body.trip);
+    await itinerary.delete(body.id);
+    return NextResponse.json({ success: true });
+  } catch (error) { return failure(error); }
 }

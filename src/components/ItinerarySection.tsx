@@ -159,8 +159,8 @@ export default function ItinerarySection({
 
     if (!sourceItem || !destItem) return;
 
-    const sourceOriginalIndex = itinerary.findIndex(i => i.rowIndex === sourceItem.rowIndex);
-    const destOriginalIndex = itinerary.findIndex(i => i.rowIndex === destItem.rowIndex);
+    const sourceOriginalIndex = itinerary.findIndex(i => i.id === sourceItem.id);
+    const destOriginalIndex = itinerary.findIndex(i => i.id === destItem.id);
 
     if (sourceOriginalIndex !== -1 && destOriginalIndex !== -1) {
       onReorder(sourceOriginalIndex, destOriginalIndex);
@@ -313,7 +313,7 @@ export default function ItinerarySection({
                 className="space-y-3"
               >
                 {filteredList.map((item, index) => {
-                  const itemKey = `item-${item.rowIndex}-${index}`;
+                  const itemKey = `item-${item.id}`;
                   const isSelected = selectedSpot?.spot_name === item.spot_name;
                   const dayNum = dateToDayIndex.get(item.date) || 1;
                   const isFirstOfDay =
@@ -321,7 +321,7 @@ export default function ItinerarySection({
                   const isDone = Boolean(item.completed);
 
                   return (
-                    <React.Fragment key={`${item.spot_name}-${item.rowIndex}-${index}`}>
+                    <React.Fragment key={item.id}>
                       {/* 若為當天第一個行程，插入天數小標題 */}
                       {isFirstOfDay && (
                         <div className="pt-3 pb-1 flex items-center gap-2">
@@ -337,7 +337,7 @@ export default function ItinerarySection({
                       )}
 
                       <Draggable
-                        draggableId={`item-${item.rowIndex}`}
+                        draggableId={`item-${item.id}`}
                         index={index}
                       >
                         {(dragProvided, dragSnapshot) => (
