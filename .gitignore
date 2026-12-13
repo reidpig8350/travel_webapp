@@ -45,3 +45,7 @@ oauth_client_secret.json
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# graphify
+graphify-out/
+
