@@ -1,76 +1,74 @@
 import { NextResponse } from 'next/server';
-
-const cache = new Map<string, string>();
+import {
+  parseGoogleMapsInput,
+  reverseGeocode,
+  searchCoordinates,
+  extractGoogleMapsUrl,
+} from '@/lib/maps';
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const lat = searchParams.get('lat');
   const lng = searchParams.get('lng');
   const query = searchParams.get('q');
+  const urlParam = searchParams.get('url');
 
-  // 反向地理編碼 (Reverse Geocoding: 經緯度 -> 地名)
-  if (lat && lng) {
-    const key = `rev_${lat.slice(0, 6)}_${lng.slice(0, 6)}`;
-    if (cache.has(key)) {
-      return NextResponse.json({ locationName: cache.get(key) });
-    }
-
-    try {
-      const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
-      const res = await fetch(url, {
-        headers: {
-          'User-Agent': 'EuroTripPlannerApp/1.0 (contact@example.com)',
-          'Accept-Language': 'zh-TW,zh;q=0.9,en;q=0.8',
-        },
-        next: { revalidate: 86400 },
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const addr = data.address || {};
-        const district =
-          addr.suburb || addr.city_district || addr.quarter || addr.neighbourhood || addr.borough || '';
-        const city =
-          addr.city || addr.town || addr.village || addr.municipality || addr.county || addr.state || '';
-        const country = addr.country || '';
-
-        const uniqueParts = Array.from(new Set([country, city, district].filter(Boolean)));
-        const locationName =
-          uniqueParts.length > 0
-            ? uniqueParts.join(' · ')
-            : data.display_name?.split(',').slice(0, 3).join(', ') || '';
-
-        cache.set(key, locationName);
-        return NextResponse.json({ locationName });
-      }
-    } catch (err) {
-      console.warn('Reverse geocoding error:', err);
-    }
-
-    return NextResponse.json({ locationName: '' });
+  // 1. 直接以 URL 參數解析 Google Maps 連結
+  if (urlParam) {
+    const result = await parseGoogleMapsInput(urlParam);
+    return NextResponse.json(result);
   }
 
-  // 正向地理編碼 (Forward Geocoding: 地名 -> 經緯度)
-  if (query) {
-    try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`;
-      const res = await fetch(url, {
-        headers: { 'User-Agent': 'EuroTripPlannerApp/1.0 (contact@example.com)' },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.length > 0) {
-          return NextResponse.json({
-            lat: parseFloat(data[0].lat),
-            lng: parseFloat(data[0].lon),
-            displayName: data[0].display_name,
-          });
-        }
-      }
-    } catch (err) {
-      console.warn('Geocoding query error:', err);
+  // 2. 反向地理編碼 (Reverse Geocoding: 經緯度 -> 地名)
+  if (lat && lng) {
+    const latNum = parseFloat(lat);
+    const lngNum = parseFloat(lng);
+    if (!isNaN(latNum) && !isNaN(lngNum)) {
+      const res = await reverseGeocode(latNum, lngNum);
+      return NextResponse.json(res);
     }
+    return NextResponse.json({ locationName: '', city: '', country: '' });
+  }
+
+  // 3. 正向地理編碼 (Forward Geocoding: 地名或網址 -> 經緯度)
+  if (query) {
+    // 若查詢字串實質上是 Google Maps 連結，轉交給網址解析器處理
+    if (extractGoogleMapsUrl(query)) {
+      const result = await parseGoogleMapsInput(query);
+      return NextResponse.json(result);
+    }
+
+    const res = await searchCoordinates(query);
+    if (res) {
+      return NextResponse.json({
+        lat: res.lat,
+        lng: res.lng,
+        displayName: res.displayName,
+        city: res.city,
+        country: res.country,
+      });
+    }
+    return NextResponse.json({ error: 'NotFound' }, { status: 404 });
   }
 
   return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const input = body.text || body.url || body.input || '';
+
+    if (!input || typeof input !== 'string') {
+      return NextResponse.json({ success: false, error: '未提供有效字串' }, { status: 400 });
+    }
+
+    const result = await parseGoogleMapsInput(input);
+    return NextResponse.json(result);
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err.message || '解析失敗' },
+      { status: 500 }
+    );
+  }
 }

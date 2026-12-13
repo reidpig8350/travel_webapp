@@ -25,6 +25,7 @@ npm run dev
 - Sheet 行程與記帳沿用 A–L 欄；M 欄為固定 ID，記帳 N 欄為照片網址。更新、刪除及拖拉依 ID 重新找列。匯入／匯出是明確的資料複製操作，沒有即時雙向同步。
 - 來源切換 API 只接受空旅行，以免無意中隱藏既有資料。已有資料時使用匯入／匯出建立副本。
 - `ALLOWED_EMAILS` 可選；設定後僅允許清單內的 Google 帳號登入，不設定時可註冊。
+- `GOOGLE_MAPS_API_KEY` 可選；設定後啟用 Google Maps Geocoding API 高精準景點搜尋與反向定位。未設定時，貼上 Google Maps 分享連結仍 100% 正常自動解析，搜尋則自動 fallback 至 OpenStreetMap。
 
 ## Cloud Run / Cloud Firestore
 

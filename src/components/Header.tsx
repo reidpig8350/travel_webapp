@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Database, Settings, Calendar, ChevronDown, LogOut } from 'lucide-react';
 import { WeatherInfo } from '@/types';
 
@@ -32,6 +32,28 @@ export default function Header({
   const [taipeiTime, setTaipeiTime] = useState<string>('');
   const [currentDateStr, setCurrentDateStr] = useState<string>('');
   const [currentUser, setCurrentUser] = useState<{ email: string; name?: string; picture?: string } | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMenuOpen]);
 
   useEffect(() => {
     // 取得當前 Google 登入使用者資訊
@@ -86,34 +108,9 @@ export default function Header({
             <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 font-sans shrink-0">
               EuroTrip
             </h1>
-
-            {/* 旅行切換選單 */}
-            <div className="relative flex items-center min-w-0">
-              <select
-                value={currentTrip}
-                onChange={e => {
-                  if (e.target.value === '__MANAGE_TRIPS__') {
-                    onOpenSettings();
-                  } else {
-                    onSelectTrip(e.target.value);
-                  }
-                }}
-                aria-label="切換旅行"
-                title="切換旅行"
-                className="appearance-none pl-2.5 pr-6 py-1 rounded-xl bg-sky-50/80 hover:bg-sky-100/80 border border-sky-200 text-sky-900 font-bold text-xs cursor-pointer transition-colors truncate max-w-[140px] sm:max-w-[200px] focus:outline-none focus:ring-2 focus:ring-sky-300"
-              >
-                {tripList.map(trip => (
-                  <option key={trip} value={trip}>
-                    🗂️ {trip}
-                  </option>
-                ))}
-                <option value="__MANAGE_TRIPS__">➕ 新增 / 管理旅行...</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-sky-600 pointer-events-none absolute right-2" />
-            </div>
           </div>
 
-          {/* 右上角：手機狀態列風格 24h 台北時間 + 資料來源設定 */}
+          {/* 右上角：手機狀態列風格 24h 台北時間 + 大頭貼選單 */}
           <div className="flex items-center gap-2 shrink-0">
             {taipeiTime && (
               <div
@@ -127,57 +124,115 @@ export default function Header({
               </div>
             )}
 
-            <button
-              onClick={onOpenSettings}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-                isGoogleConnected
-                  ? 'bg-sky-50/80 border-sky-200 text-sky-800 hover:bg-sky-100'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-              title="旅行與資料來源設定"
-            >
-              <Database className="w-3.5 h-3.5 text-sky-600" />
-              <span className="hidden md:inline">
-                {isGoogleConnected ? 'Google Sheet' : 'App DB'}
-              </span>
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isGoogleConnected ? 'bg-sky-500 animate-pulse' : 'bg-slate-400'
-                }`}
-              />
-              <Settings className="w-3 h-3 text-slate-400" />
-            </button>
-
-            {/* Google 登入使用者頭像與登出按鈕 */}
-            {currentUser && (
-              <div className="flex items-center gap-1.5 pl-1.5 border-l border-slate-200 shrink-0">
-                {currentUser.picture ? (
+            {/* 大頭貼 (點擊展開浮動選單) */}
+            <div className="relative shrink-0" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen(prev => !prev)}
+                className="rounded-full focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-offset-1 transition-all cursor-pointer block"
+                title={currentUser?.name || currentUser?.email || '帳號與設定選單'}
+                aria-label="帳號與選單"
+              >
+                {currentUser?.picture ? (
                   <img
                     src={currentUser.picture}
                     alt={currentUser.name || currentUser.email}
-                    className="w-6 h-6 rounded-full border border-sky-200 object-cover"
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-slate-200 object-cover hover:brightness-95 transition-all"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-6 h-6 rounded-full bg-sky-100 border border-sky-300 text-sky-700 text-[10px] font-bold flex items-center justify-center">
-                    {(currentUser.name || currentUser.email).charAt(0).toUpperCase()}
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-sky-100 border border-sky-300 text-sky-700 text-xs font-bold flex items-center justify-center hover:bg-sky-200 transition-colors">
+                    {(currentUser?.name || currentUser?.email || 'U').charAt(0).toUpperCase()}
                   </div>
                 )}
-                <span
-                  className="hidden xl:inline text-xs font-semibold text-slate-700 max-w-[100px] truncate"
-                  title={currentUser.email}
-                >
-                  {currentUser.name || currentUser.email.split('@')[0]}
-                </span>
-                <a
-                  href="/api/auth/logout"
-                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                  title="登出 Google 帳號"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            )}
+              </button>
+
+              {/* 浮動選單 Popover Menu */}
+              {isMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-64 sm:w-72 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden divide-y divide-slate-100">
+                  {/* 1. 使用者 */}
+                  <div className="px-4 py-3 bg-slate-50/70">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                      使用者
+                    </div>
+                    <div className="text-xs font-bold text-slate-800 truncate">
+                      {currentUser?.name || '使用者'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {currentUser?.email || ''}
+                    </div>
+                  </div>
+
+                  {/* 2. 旅行 */}
+                  <div className="p-3 space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-500 block">
+                      旅行
+                    </label>
+                    <div className="relative flex items-center">
+                      <select
+                        value={currentTrip}
+                        onChange={e => {
+                          setIsMenuOpen(false);
+                          if (e.target.value === '__MANAGE_TRIPS__') {
+                            onOpenSettings();
+                          } else {
+                            onSelectTrip(e.target.value);
+                          }
+                        }}
+                        className="w-full appearance-none pl-2.5 pr-7 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 font-medium text-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-300 transition-colors"
+                      >
+                        {tripList.map(trip => (
+                          <option key={trip} value={trip}>
+                            {trip}
+                          </option>
+                        ))}
+                        <option value="__MANAGE_TRIPS__">新增 / 管理旅行...</option>
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2" />
+                    </div>
+                  </div>
+
+                  {/* 3. 資料來源 */}
+                  <div className="p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        onOpenSettings();
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-50 transition-colors text-xs font-medium text-slate-700 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Database className="w-3.5 h-3.5 text-slate-500" />
+                        <span>資料來源</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isGoogleConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                          }`}
+                        />
+                        <span className="text-[11px] text-slate-500">
+                          {isGoogleConnected ? 'Google Sheet' : 'App DB'}
+                        </span>
+                        <Settings className="w-3 h-3 text-slate-400" />
+                      </div>
+                    </button>
+                  </div>
+
+                  {/* 4. 登出 */}
+                  <div className="p-1.5">
+                    <a
+                      href="/api/auth/logout"
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>登出</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

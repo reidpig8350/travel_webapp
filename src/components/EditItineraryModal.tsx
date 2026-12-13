@@ -1,7 +1,19 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Save, MapPin, Search, Calendar, Clock, DollarSign, Tag, FileText, Check, Trash2 } from 'lucide-react';
+import {
+  X,
+  Save,
+  MapPin,
+  Search,
+  Calendar,
+  Clock,
+  Tag,
+  FileText,
+  Trash2,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
 import { ItineraryItem } from '@/types';
 
 interface EditItineraryModalProps {
@@ -23,12 +35,15 @@ export default function EditItineraryModal({
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSearchingCoord, setIsSearchingCoord] = useState(false);
+  const [isParsingUrl, setIsParsingUrl] = useState(false);
+  const [urlStatus, setUrlStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
     if (spot) {
       setFormData({ ...spot });
+      setUrlStatus(null);
     }
-  }, [spot]);
+  }, [spot, isOpen]);
 
   if (!isOpen || !formData) return null;
 
@@ -36,17 +51,69 @@ export default function EditItineraryModal({
     setFormData(prev => (prev ? { ...prev, [field]: value } : null));
   };
 
+  const parseAndApplyUrl = async (text: string) => {
+    setIsParsingUrl(true);
+    setUrlStatus(null);
+    try {
+      const res = await fetch('/api/geocode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.lat !== undefined && data.lng !== undefined) {
+        setFormData(prev =>
+          prev
+            ? {
+                ...prev,
+                lat: data.lat,
+                lng: data.lng,
+                spot_name: data.spotName || prev.spot_name,
+                country: data.country || prev.country,
+                city: data.city || prev.city,
+              }
+            : null
+        );
+        setUrlStatus({
+          type: 'success',
+          message: `✨ 已由 Google Maps 解析：${data.spotName || '景點'} (${data.lat.toFixed(4)}, ${data.lng.toFixed(4)})`,
+        });
+      } else {
+        setUrlStatus({
+          type: 'error',
+          message: data.error || '無法從此連結解析出座標',
+        });
+      }
+    } catch {
+      setUrlStatus({
+        type: 'error',
+        message: '解析連結時發生錯誤',
+      });
+    } finally {
+      setIsParsingUrl(false);
+    }
+  };
+
   const handleSearchCoordinates = async () => {
     if (!formData.spot_name) return;
     setIsSearchingCoord(true);
     try {
-      const query = `${formData.city} ${formData.spot_name}`;
+      const query = formData.city ? `${formData.city} ${formData.spot_name}` : formData.spot_name;
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.lat && data.lng) {
-          handleChange('lat', data.lat);
-          handleChange('lng', data.lng);
+          setFormData(prev =>
+            prev
+              ? {
+                  ...prev,
+                  lat: data.lat,
+                  lng: data.lng,
+                  country: data.country || prev.country,
+                  city: data.city || prev.city,
+                }
+              : null
+          );
           alert(`已自動定位經緯度：${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`);
         } else {
           alert('未能找到該景點精確座標，可手動輸入');
@@ -88,7 +155,7 @@ export default function EditItineraryModal({
             <span className="text-xl">✏️</span>
             <div>
               <h3 className="font-bold text-slate-800 text-base">編輯行程詳細資訊</h3>
-              <p className="text-xs text-slate-500">同步儲存至 Google Sheets 與地圖標籤</p>
+              <p className="text-xs text-slate-500">可直接貼上 Google Maps 分享連結自動更新座標</p>
             </div>
           </div>
           <button
@@ -104,15 +171,55 @@ export default function EditItineraryModal({
           {/* 景點名稱與門票狀態 (2:1 寬度比) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 mb-1">景點 / 活動名稱 *</label>
-              <input
-                type="text"
-                required
-                value={formData.spot_name}
-                onChange={e => handleChange('spot_name', e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
-                placeholder="例：米拉貝爾宮花園"
-              />
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                景點 / 活動名稱 *
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  value={formData.spot_name}
+                  onChange={e => {
+                    const val = e.target.value;
+                    handleChange('spot_name', val);
+                    if (
+                      /(?:goo\.gl\/maps|maps\.app\.goo\.gl|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(
+                        val
+                      )
+                    ) {
+                      parseAndApplyUrl(val);
+                    }
+                  }}
+                  onPaste={e => {
+                    const pasted = e.clipboardData.getData('text');
+                    if (
+                      /(?:goo\.gl\/maps|maps\.app\.goo\.gl|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(
+                        pasted
+                      )
+                    ) {
+                      e.preventDefault();
+                      parseAndApplyUrl(pasted);
+                    }
+                  }}
+                  className="w-full px-3 py-2 pr-9 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
+                  placeholder="例：米拉貝爾宮花園，或貼上 Google Maps 連結"
+                />
+                {isParsingUrl && (
+                  <div className="absolute right-3 top-2.5">
+                    <Loader2 className="w-4 h-4 animate-spin text-sky-500" />
+                  </div>
+                )}
+              </div>
+              {urlStatus && (
+                <p
+                  className={`text-[11px] font-medium flex items-center gap-1 mt-1 ${
+                    urlStatus.type === 'success' ? 'text-emerald-600' : 'text-amber-600'
+                  }`}
+                >
+                  {urlStatus.type === 'success' && <Sparkles className="w-3 h-3 shrink-0" />}
+                  {urlStatus.message}
+                </p>
+              )}
             </div>
             <div className="sm:col-span-1">
               <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
@@ -131,44 +238,8 @@ export default function EditItineraryModal({
             </div>
           </div>
 
-          {/* 國家、城市與類別 */}
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">國家</label>
-              <input
-                type="text"
-                value={formData.country}
-                onChange={e => handleChange('country', e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">城市</label>
-              <input
-                type="text"
-                value={formData.city}
-                onChange={e => handleChange('city', e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">類別</label>
-              <select
-                value={formData.category}
-                onChange={e => handleChange('category', e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
-              >
-                <option value="景點">🏰 景點</option>
-                <option value="美食">🥐 美食</option>
-                <option value="交通">🚆 交通</option>
-                <option value="購物">🛍️ 購物</option>
-                <option value="住宿">🏨 住宿</option>
-              </select>
-            </div>
-          </div>
-
-          {/* 日期、時間與預估費用 */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* 日期與時間 */}
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5 text-sky-500" /> 日期 (YYYY-MM-DD)
@@ -189,17 +260,6 @@ export default function EditItineraryModal({
                 value={formData.time}
                 onChange={e => handleChange('time', e.target.value)}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
-                <DollarSign className="w-3.5 h-3.5 text-gray-400" /> 預估費用 (€)
-              </label>
-              <input
-                type="number"
-                value={formData.cost_estimate}
-                onChange={e => handleChange('cost_estimate', parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
               />
             </div>
           </div>
