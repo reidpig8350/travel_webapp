@@ -252,21 +252,32 @@ export async function reverseGeocodeGoogle(
       if (data.status === 'OK' && data.results && data.results.length > 0) {
         const topResult = data.results[0];
         let country = '';
-        let city = '';
+        let locality = '';
+        let adminArea1 = '';
+        let adminArea2 = '';
 
         for (const comp of topResult.address_components || []) {
           const types = comp.types || [];
           if (types.includes('country')) {
             country = comp.long_name;
           }
-          if (
-            types.includes('locality') ||
-            types.includes('administrative_area_level_2') ||
-            types.includes('postal_town')
-          ) {
-            if (!city) city = comp.long_name;
+          if (types.includes('locality') || types.includes('postal_town')) {
+            if (!locality) locality = comp.long_name;
+          }
+          if (types.includes('administrative_area_level_1')) {
+            if (!adminArea1) adminArea1 = comp.long_name;
+          }
+          if (types.includes('administrative_area_level_2')) {
+            if (!adminArea2) adminArea2 = comp.long_name;
           }
         }
+
+        let city = locality || adminArea1 || adminArea2 || '';
+        if (country === '台灣' || country === '臺灣') {
+          if (adminArea1) city = adminArea1;
+        }
+        if (city === '臺北市' || city === '臺北') city = '台北';
+        if (city === '新北市') city = '新北';
 
         const locationName = topResult.formatted_address || `${country} ${city}`.trim();
         const result = { locationName, city, country };
@@ -322,18 +333,30 @@ export async function geocodeQueryGoogle(
         const displayName = top.formatted_address;
 
         let country = '';
-        let city = '';
+        let locality = '';
+        let adminArea1 = '';
+        let adminArea2 = '';
+
         for (const comp of top.address_components || []) {
           const types = comp.types || [];
           if (types.includes('country')) country = comp.long_name;
-          if (
-            types.includes('locality') ||
-            types.includes('administrative_area_level_2') ||
-            types.includes('postal_town')
-          ) {
-            if (!city) city = comp.long_name;
+          if (types.includes('locality') || types.includes('postal_town')) {
+            if (!locality) locality = comp.long_name;
+          }
+          if (types.includes('administrative_area_level_1')) {
+            if (!adminArea1) adminArea1 = comp.long_name;
+          }
+          if (types.includes('administrative_area_level_2')) {
+            if (!adminArea2) adminArea2 = comp.long_name;
           }
         }
+
+        let city = locality || adminArea1 || adminArea2 || '';
+        if (country === '台灣' || country === '臺灣') {
+          if (adminArea1) city = adminArea1;
+        }
+        if (city === '臺北市' || city === '臺北') city = '台北';
+        if (city === '新北市') city = '新北';
 
         const result = { lat, lng, displayName, city, country };
         geoCache.set(cacheKey, result);
