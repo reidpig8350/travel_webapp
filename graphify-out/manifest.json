@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "src/app/page.tsx": {
-    "mtime": 1795145969.390029,
-    "seen": 1796991851.629537,
-    "ast_hash": "2e2f078597e38cc24cb311f9d58709aa",
+    "mtime": 1797146773.507285,
+    "seen": 1797146813.467699,
+    "ast_hash": "e9571096d4ea59afdb56caf10583b1e8",
     "semantic_hash": ""
   },
   "src/components/AddItineraryModal.tsx": {
@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "src/components/Header.tsx": {
-    "mtime": 1797058292.0632317,
-    "seen": 1797058335.271349,
-    "ast_hash": "aca2406ffb30a8d5bac114307de249b9",
+    "mtime": 1797146498.3601282,
+    "seen": 1797146533.535038,
+    "ast_hash": "3dda1a79fa45e259c6877333ca64c1aa",
     "semantic_hash": ""
   },
   "src/components/InteractiveMap.tsx": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "src/lib/maps.ts": {
-    "mtime": 1796991763.8229463,
-    "seen": 1796991851.629547,
-    "ast_hash": "848a75d6955dd3b2497fe6833bacd966",
+    "mtime": 1797146763.8808076,
+    "seen": 1797146813.467721,
+    "ast_hash": "b4257e0f150fee973a285cd772fbbf50",
     "semantic_hash": ""
   },
   "src/lib/repositories/firestore.ts": {

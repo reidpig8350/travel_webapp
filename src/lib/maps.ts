@@ -200,7 +200,7 @@ export async function reverseGeocodeNominatim(
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
     const res = await fetch(url, {
       headers: {
-        'User-Agent': 'EuroTripPlannerApp/1.0 (contact@example.com)',
+        'User-Agent': 'EuroTripTravelApp/1.0 (eurotrip.app.reid@gmail.com)',
         'Accept-Language': 'zh-TW,zh;q=0.9,en;q=0.8',
       },
     });
@@ -210,9 +210,12 @@ export async function reverseGeocodeNominatim(
       const addr = data.address || {};
       const district =
         addr.suburb || addr.city_district || addr.quarter || addr.neighbourhood || addr.borough || '';
-      const city =
+      let city =
         addr.city || addr.town || addr.village || addr.municipality || addr.county || addr.state || '';
       const country = addr.country || '';
+
+      if (city === '臺北市' || city === '臺北') city = '台北';
+      if (city === '新北市') city = '新北';
 
       const uniqueParts = Array.from(new Set([country, city, district].filter(Boolean)));
       const locationName =
@@ -355,7 +358,7 @@ export async function geocodeQueryNominatim(
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`;
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'EuroTripPlannerApp/1.0 (contact@example.com)' },
+      headers: { 'User-Agent': 'EuroTripTravelApp/1.0 (eurotrip.app.reid@gmail.com)' },
     });
     if (res.ok) {
       const data = await res.json();

@@ -73,14 +73,27 @@ export default function Home() {
     fetch(`/api/geocode?lat=${lat}&lng=${lng}`)
       .then(res => res.json())
       .then(data => {
-        if (data.locationName && data.locationName !== '歐洲旅遊足跡點') {
-          setUserCity(data.locationName);
+        const rawCity = data.city || data.locationName;
+        if (rawCity && rawCity !== '歐洲旅遊足跡點') {
+          const cityDisplayName =
+            rawCity === '臺北市' || rawCity === '臺北'
+              ? '台北'
+              : rawCity === '新北市'
+              ? '新北'
+              : rawCity;
+          setUserCity(cityDisplayName);
+        } else if (lat >= 24.95 && lat <= 25.25 && lng >= 121.4 && lng <= 121.7) {
+          setUserCity('台北');
         } else {
           setUserCity(`GPS (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
         }
       })
       .catch(() => {
-        setUserCity(`GPS (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
+        if (lat >= 24.95 && lat <= 25.25 && lng >= 121.4 && lng <= 121.7) {
+          setUserCity('台北');
+        } else {
+          setUserCity(`GPS (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
+        }
       })
       .finally(() => {
         setIsLocating(false);
@@ -363,6 +376,7 @@ export default function Home() {
       <Header
         weather={weather}
         userCity={userCity}
+        userLocation={userLocation}
         isLocating={isLocating}
         isGoogleConnected={isGoogleConnected}
         currentTrip={currentTrip}
