@@ -10,6 +10,7 @@ import AddItineraryModal from '@/components/AddItineraryModal';
 import ExpenseModal from '@/components/ExpenseModal';
 import ExpensesListModal from '@/components/ExpensesListModal';
 import DataSourceSettingsModal from '@/components/DataSourceSettingsModal';
+import QuickImportModal from '@/components/QuickImportModal';
 import FloatingActionButton from '@/components/FloatingActionButton';
 import ShoppingModal from '@/components/ShoppingModal';
 import { ItineraryItem, NewItineraryItem, ExpenseItem, WeatherInfo, ExchangeRates } from '@/types';
@@ -58,6 +59,7 @@ export default function Home() {
   const [isExpenseOpen, setIsExpenseOpen] = useState<boolean>(false);
   const [isExpensesListOpen, setIsExpensesListOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [isShoppingOpen, setIsShoppingOpen] = useState<boolean>(false);
   const [prefilledExpense, setPrefilledExpense] = useState<{ amount: string; currency: 'EUR' | 'CHF' }>({
     amount: '',
@@ -383,6 +385,7 @@ export default function Home() {
         availableTrips={availableTrips}
         onSelectTrip={handleSelectTrip}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenImport={() => setIsImportModalOpen(true)}
         onRefreshLocation={requestUserLocation}
         onOpenExpensesList={() => setIsExpensesListOpen(true)}
         expenseCount={expenses.length}
@@ -505,6 +508,17 @@ export default function Home() {
             setAvailableTrips((data.trips || []).map((item: { name: string }) => item.name));
           }
           await handleSelectTrip(trip);
+        }}
+      />
+
+      {/* 快速匯入行程 Modal (貼上 TSV / 公開 Google Sheet) */}
+      <QuickImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        currentTrip={currentTrip}
+        currentTripId={currentTripId}
+        onImportSuccess={async () => {
+          await fetchItinerary(currentTripId || undefined);
         }}
       />
 

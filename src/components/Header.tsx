@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, Database, Settings, ChevronDown, LogOut } from 'lucide-react';
+import { MapPin, Database, Settings, ChevronDown, LogOut, FileSpreadsheet } from 'lucide-react';
 import { WeatherInfo } from '@/types';
 
 interface HeaderProps {
@@ -14,6 +14,7 @@ interface HeaderProps {
   availableTrips: string[];
   onSelectTrip: (trip: string) => void;
   onOpenSettings: () => void;
+  onOpenImport?: () => void;
   onRefreshLocation?: () => void;
   onOpenExpensesList?: () => void;
   expenseCount?: number;
@@ -29,6 +30,7 @@ export default function Header({
   availableTrips,
   onSelectTrip,
   onOpenSettings,
+  onOpenImport,
   onRefreshLocation,
 }: HeaderProps) {
   const [taipeiTime, setTaipeiTime] = useState<string>('');
@@ -236,6 +238,26 @@ export default function Header({
                     <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2" />
                   </div>
                 </div>
+
+                {/* 2.5. 匯入行程 */}
+                {onOpenImport && (
+                  <div className="p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        onOpenImport();
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-sky-50 text-sky-800 transition-colors text-xs font-semibold cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-sky-600" />
+                        <span>匯入行程</span>
+                      </div>
+                      <span className="text-[11px] text-sky-600 font-normal">Excel / Sheet</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* 3. 資料來源 */}
                 <div className="p-1.5">
