@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Plus, Receipt, MapPin, Sparkles } from 'lucide-react';
+import { Plus, Minus, Receipt, MapPin, Sparkles } from 'lucide-react';
 
 interface FloatingActionButtonProps {
   onOpenExpense: () => void;
   onOpenAddSpot: () => void;
+  onOpenAddDivider?: () => void;
   onOpenExpensesList: () => void;
   onOpenShopping?: () => void;
   expenseCount: number;
@@ -14,6 +15,7 @@ interface FloatingActionButtonProps {
 export default function FloatingActionButton({
   onOpenExpense,
   onOpenAddSpot,
+  onOpenAddDivider,
   onOpenExpensesList,
   onOpenShopping,
   expenseCount,
@@ -77,6 +79,20 @@ export default function FloatingActionButton({
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>新增踩點</span>
             </button>
+
+            {/* 2.5 新增分隔段落 */}
+            {onOpenAddDivider && (
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  onOpenAddDivider();
+                }}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-700 hover:bg-slate-800 active:scale-95 text-white font-bold text-xs shadow-lg shadow-slate-700/25 ring-2 ring-white transition-all cursor-pointer"
+              >
+                <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>新增分隔段落</span>
+              </button>
+            )}
 
             {/* 3. 即時記帳 */}
             <button

@@ -2,8 +2,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
-import { GripVertical, Clock, MapPin, Ticket, Sparkles, Check, Navigation, CheckCircle2, Trash2 } from 'lucide-react';
-import { ItineraryItem } from '@/types';
+import { GripVertical, Clock, MapPin, Ticket, Sparkles, Check, Navigation, CheckCircle2, Trash2, Plus, Minus, Edit2 } from 'lucide-react';
+import { ItineraryItem, isDividerItem, parseDividerNotes } from '@/types';
 import { appConfig } from '@/config';
 
 interface ItinerarySectionProps {
@@ -13,6 +13,7 @@ interface ItinerarySectionProps {
   onEditSpot: (spot: ItineraryItem) => void;
   onReorder: (sourceIndex: number, destinationIndex: number) => void;
   onOpenAddModal?: () => void;
+  onOpenAddDivider?: () => void;
   onToggleComplete: (spot: ItineraryItem) => void;
   onDeleteSpot?: (spot: ItineraryItem) => void;
   activeTab?: 'pending' | 'completed' | 'all';
@@ -48,6 +49,7 @@ export default function ItinerarySection({
   onEditSpot,
   onReorder,
   onOpenAddModal,
+  onOpenAddDivider,
   onToggleComplete,
   onDeleteSpot,
   activeTab: controlledActiveTab,
@@ -59,8 +61,14 @@ export default function ItinerarySection({
   const activeTab = controlledActiveTab ?? internalTab;
   const setActiveTab = onTabChange ?? setInternalTab;
 
-  const pendingItems = itinerary.filter(item => !item.completed);
+  const isDivider = (item: ItineraryItem) => isDividerItem(item);
+  const pendingItems = itinerary.filter(item => isDivider(item) || !item.completed);
   const completedItems = itinerary.filter(item => item.completed);
+
+  // 計算純景點數目，供分頁標籤呈現
+  const pendingSpotsCount = itinerary.filter(item => !isDivider(item) && !item.completed).length;
+  const completedSpotsCount = itinerary.filter(item => !isDivider(item) && item.completed).length;
+  const totalSpotsCount = itinerary.filter(item => !isDivider(item)).length;
 
   // 依當前分頁過濾
   const filteredList =
@@ -179,13 +187,9 @@ export default function ItinerarySection({
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  // 取得不重複的日期清單，用來顯示分日天數標題（Day 1, Day 2...）
-  const uniqueDates = Array.from(new Set(itinerary.map(item => item.date).filter(Boolean)));
-  const dateToDayIndex = new Map(uniqueDates.map((date, idx) => [date, idx + 1]));
-
   return (
     <div className="max-w-6xl mx-auto px-4 mt-6 mb-16">
-      {/* 分頁標籤切換列 */}
+      {/* 分頁標籤切換列與快捷新增按鈕 */}
       <div className="flex items-center justify-between gap-3 mb-4 pb-2 border-b border-slate-100 flex-wrap">
         <div className="inline-flex p-1 bg-slate-100/90 rounded-2xl gap-1">
           {/* 探索中 Exploring */}
@@ -206,7 +210,7 @@ export default function ItinerarySection({
                   : 'bg-slate-200 text-slate-600'
               }`}
             >
-              {pendingItems.length}
+              {pendingSpotsCount}
             </span>
           </button>
 
@@ -228,7 +232,7 @@ export default function ItinerarySection({
                   : 'bg-slate-200 text-slate-600'
               }`}
             >
-              {completedItems.length}
+              {completedSpotsCount}
             </span>
           </button>
 
@@ -250,15 +254,38 @@ export default function ItinerarySection({
                   : 'bg-slate-200 text-slate-600'
               }`}
             >
-              {itinerary.length}
+              {totalSpotsCount}
             </span>
           </button>
         </div>
 
-        {/* 提示小字 */}
-        <div className="text-xs text-slate-500 flex items-center gap-2">
-          <span>💡 單擊聚焦地圖 · 長按 0.5 秒開啟編輯</span>
-          {activeTab === 'completed' && <span className="hidden sm:inline">· ✨ 可隨時取消勾選重返探索</span>}
+        {/* 右側：快捷操作按鈕組與提示小字 */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {onOpenAddDivider && (
+            <button
+              type="button"
+              onClick={onOpenAddDivider}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer border border-slate-200 shadow-2xs"
+            >
+              <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>新增分隔段落</span>
+            </button>
+          )}
+
+          {onOpenAddModal && (
+            <button
+              type="button"
+              onClick={onOpenAddModal}
+              className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-700 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer border border-sky-200 shadow-2xs"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>新增景點</span>
+            </button>
+          )}
+
+          <div className="text-xs text-slate-400 hidden lg:flex items-center gap-1.5 pl-1">
+            <span>· 單擊聚焦 · 長按編輯</span>
+          </div>
         </div>
       </div>
 
@@ -290,15 +317,28 @@ export default function ItinerarySection({
               </p>
             </div>
           )}
-          {onOpenAddModal && (
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="mt-3 px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-2xs"
-            >
-              + 新增景點行程
-            </button>
-          )}
+          <div className="flex items-center justify-center gap-2 mt-4">
+            {onOpenAddModal && (
+              <button
+                type="button"
+                onClick={onOpenAddModal}
+                className="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-2xs flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>新增景點行程</span>
+              </button>
+            )}
+            {onOpenAddDivider && (
+              <button
+                type="button"
+                onClick={onOpenAddDivider}
+                className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition-colors border border-slate-200 shadow-2xs flex items-center gap-1.5"
+              >
+                <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>新增分隔段落</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -313,29 +353,123 @@ export default function ItinerarySection({
                 className="space-y-3"
               >
                 {filteredList.map((item, index) => {
+                  if (isDividerItem(item)) {
+                    const { style: dividerStyle, subtitle: dividerSubtitle } = parseDividerNotes(item.notes);
+                    return (
+                      <Draggable
+                        key={item.id}
+                        draggableId={`item-${item.id}`}
+                        index={index}
+                      >
+                        {(dragProvided, dragSnapshot) => (
+                          <div
+                            ref={dragProvided.innerRef}
+                            {...dragProvided.draggableProps}
+                            className={`group relative rounded-2xl transition-all duration-200 flex items-center gap-2 px-2 py-1 select-none my-1.5 ${
+                              dragSnapshot.isDragging ? 'bg-sky-50/90 shadow-md ring-2 ring-sky-300 z-30' : ''
+                            }`}
+                          >
+                            {/* 拖拉握把 */}
+                            <div
+                              {...dragProvided.dragHandleProps}
+                              className="p-1.5 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-grab active:cursor-grabbing shrink-0"
+                              title="按住拖拉改變段落順序"
+                            >
+                              <GripVertical className="w-4 h-4" />
+                            </div>
+
+                            {/* 分隔線視覺主體（純淨無 Emoji 設計） */}
+                            <div className="flex-1 min-w-0">
+                              {dividerStyle === 'banner' ? (
+                                <div
+                                  onClick={() => onEditSpot(item)}
+                                  className="w-full px-4 py-2.5 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 flex items-center justify-between cursor-pointer transition-colors shadow-2xs"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-xs font-bold text-slate-800 truncate">
+                                      {item.spot_name || '段落標題'}
+                                    </span>
+                                    {dividerSubtitle && (
+                                      <span className="text-[11px] text-slate-500 font-medium truncate">
+                                        · {dividerSubtitle}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="h-1.5 w-1.5 rounded-full bg-slate-400 shrink-0" />
+                                </div>
+                              ) : dividerStyle === 'simple-line' ? (
+                                <div
+                                  onClick={() => onEditSpot(item)}
+                                  className="w-full flex items-center gap-2 py-2 cursor-pointer group-hover:opacity-90"
+                                >
+                                  <div className="flex-1 h-px bg-slate-300" />
+                                  {item.spot_name && (
+                                    <span className="text-[11px] text-slate-600 font-medium px-2 py-0.5 rounded-md bg-slate-100">
+                                      {item.spot_name}
+                                    </span>
+                                  )}
+                                  <div className="flex-1 h-px bg-slate-300" />
+                                </div>
+                              ) : (
+                                /* default: line-tag */
+                                <div
+                                  onClick={() => onEditSpot(item)}
+                                  className="w-full flex items-center gap-2 py-2 cursor-pointer"
+                                >
+                                  <div className="flex-1 h-px bg-slate-200" />
+                                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 shadow-2xs transition-colors">
+                                    <span className="text-xs font-bold text-slate-800">
+                                      {item.spot_name || '分隔線'}
+                                    </span>
+                                    {dividerSubtitle && (
+                                      <span className="text-[11px] text-slate-500 font-medium border-l border-slate-200 pl-1.5">
+                                        {dividerSubtitle}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex-1 h-px bg-slate-200" />
+                                </div>
+                              )}
+                            </div>
+
+                            {/* 右側操作按鈕：編輯與刪除 */}
+                            <div className="flex items-center gap-1 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
+                              <button
+                                type="button"
+                                onClick={() => onEditSpot(item)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                title="編輯段落名稱與樣式"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              {onDeleteSpot && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (window.confirm(`確定要刪除此分隔段落「${item.spot_name || '未命名'}」嗎？`)) {
+                                      onDeleteSpot(item);
+                                    }
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="刪除"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </Draggable>
+                    );
+                  }
+
                   const itemKey = `item-${item.id}`;
                   const isSelected = selectedSpot?.spot_name === item.spot_name;
-                  const dayNum = dateToDayIndex.get(item.date) || 1;
-                  const isFirstOfDay =
-                    index === 0 || filteredList[index - 1].date !== item.date;
                   const isDone = Boolean(item.completed);
+                  const spotNumber = filteredList.slice(0, index).filter(i => !isDividerItem(i)).length + 1;
 
                   return (
                     <React.Fragment key={item.id}>
-                      {/* 若為當天第一個行程，插入天數小標題 */}
-                      {isFirstOfDay && (
-                        <div className="pt-3 pb-1 flex items-center gap-2">
-                          <div className="px-3 py-1 rounded-xl bg-sky-50 text-sky-800 font-bold text-xs border border-sky-200 flex items-center gap-1.5 shadow-2xs">
-                            <Sparkles className="w-3.5 h-3.5 text-sky-500" />
-                            <span>Day {dayNum} · {item.date}</span>
-                          </div>
-                          <span className="text-xs font-semibold text-slate-600">
-                            {item.country} · {item.city}
-                          </span>
-                          <div className="flex-1 h-px bg-slate-200 ml-2" />
-                        </div>
-                      )}
-
                       <Draggable
                         draggableId={`item-${item.id}`}
                         index={index}
@@ -389,7 +523,7 @@ export default function ItinerarySection({
                                     : 'bg-sky-50 border border-sky-200 text-sky-700'
                                 }`}
                               >
-                                {index + 1}
+                                {spotNumber}
                               </div>
                             </div>
 

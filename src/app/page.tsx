@@ -7,6 +7,7 @@ import Header from '@/components/Header';
 import ItinerarySection from '@/components/ItinerarySection';
 import EditItineraryModal from '@/components/EditItineraryModal';
 import AddItineraryModal from '@/components/AddItineraryModal';
+import DividerModal from '@/components/DividerModal';
 import ExpenseModal from '@/components/ExpenseModal';
 import ExpensesListModal from '@/components/ExpensesListModal';
 import DataSourceSettingsModal from '@/components/DataSourceSettingsModal';
@@ -14,7 +15,17 @@ import QuickImportModal from '@/components/QuickImportModal';
 import FloatingActionButton from '@/components/FloatingActionButton';
 import ShoppingModal from '@/components/ShoppingModal';
 import TripMembersModal from '@/components/TripMembersModal';
-import { ItineraryItem, NewItineraryItem, ExpenseItem, WeatherInfo, ExchangeRates } from '@/types';
+import {
+  ItineraryItem,
+  NewItineraryItem,
+  ExpenseItem,
+  WeatherInfo,
+  ExchangeRates,
+  isDividerItem,
+  parseDividerNotes,
+  formatDividerNotes,
+  DividerStyle,
+} from '@/types';
 
 // 動態載入 Leaflet 地圖，防止 SSR Hydration 錯誤
 const InteractiveMap = dynamic(() => import('@/components/InteractiveMap'), {
@@ -57,6 +68,8 @@ export default function Home() {
   // 彈跳視窗開關
   const [editingSpot, setEditingSpot] = useState<ItineraryItem | null>(null);
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
+  const [isAddDividerOpen, setIsAddDividerOpen] = useState<boolean>(false);
+  const [editingDivider, setEditingDivider] = useState<ItineraryItem | null>(null);
   const [isExpenseOpen, setIsExpenseOpen] = useState<boolean>(false);
   const [isExpensesListOpen, setIsExpensesListOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
@@ -353,9 +366,59 @@ export default function Home() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...newItem, trip: currentTripId }),
     });
-    if (!res.ok) throw new Error('新增失敗');
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || '新增失敗');
+    }
     const created = await res.json();
     setItinerary(prev => [...prev, created]);
+  };
+
+  // 新增分隔線段落
+  const handleAddDivider = async ({
+    title,
+    subtitle,
+    style,
+  }: {
+    title: string;
+    subtitle?: string;
+    style: DividerStyle;
+  }) => {
+    const notes = formatDividerNotes(style, subtitle);
+    await handleAddItinerary({
+      date: '',
+      time: '',
+      country: '',
+      city: '',
+      spot_name: title || '分隔線',
+      category: '分隔線',
+      lat: 0,
+      lng: 0,
+      ticket_status: '',
+      cost_estimate: 0,
+      notes,
+    });
+  };
+
+  // 儲存編輯分隔線段落
+  const handleSaveDivider = async ({
+    title,
+    subtitle,
+    style,
+  }: {
+    title: string;
+    subtitle?: string;
+    style: DividerStyle;
+  }) => {
+    if (!editingDivider) return;
+    const notes = formatDividerNotes(style, subtitle);
+    const updated: ItineraryItem = {
+      ...editingDivider,
+      spot_name: title || '分隔線',
+      notes,
+    };
+    await handleSaveItinerary(updated, { spot_name: updated.spot_name, notes });
+    setEditingDivider(null);
   };
 
   // 刪除行程點（樂觀更新 + 後端持久化）
@@ -385,13 +448,13 @@ export default function Home() {
     setExpenses(prev => [newExp, ...prev]);
   };
 
-  // 依據當前分頁篩選在地圖上顯示的行程點
+  // 依據當前分頁篩選在地圖上顯示的行程點（排除分隔線與段落標題）
   const displayedItinerary =
     activeTab === 'pending'
-      ? itinerary.filter(item => !item.completed)
+      ? itinerary.filter(item => !isDividerItem(item) && !item.completed)
       : activeTab === 'completed'
-      ? itinerary.filter(item => item.completed)
-      : itinerary;
+      ? itinerary.filter(item => !isDividerItem(item) && item.completed)
+      : itinerary.filter(item => !isDividerItem(item));
 
   return (
     <div className="min-h-screen bg-white text-slate-800 flex flex-col font-sans selection:bg-sky-100 selection:text-sky-900">
@@ -438,11 +501,18 @@ export default function Home() {
             itinerary={itinerary}
             selectedSpot={selectedSpot}
             onSelectSpot={spot => setSelectedSpot(spot)}
-            onEditSpot={spot => setEditingSpot(spot)}
+            onEditSpot={spot => {
+              if (isDividerItem(spot)) {
+                setEditingDivider(spot);
+              } else {
+                setEditingSpot(spot);
+              }
+            }}
             onReorder={handleReorder}
             onToggleComplete={handleToggleComplete}
             onDeleteSpot={handleDeleteItinerary}
             onOpenAddModal={() => setIsAddOpen(true)}
+            onOpenAddDivider={() => setIsAddDividerOpen(true)}
             activeTab={activeTab}
             onTabChange={setActiveTab}
           />
@@ -456,6 +526,7 @@ export default function Home() {
           setIsExpenseOpen(true);
         }}
         onOpenAddSpot={() => setIsAddOpen(true)}
+        onOpenAddDivider={() => setIsAddDividerOpen(true)}
         onOpenExpensesList={() => setIsExpensesListOpen(true)}
         onOpenShopping={() => setIsShoppingOpen(true)}
         expenseCount={expenses.length}
@@ -475,6 +546,37 @@ export default function Home() {
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}
         onAdd={handleAddItinerary}
+      />
+
+      {/* 新增分隔段落 Modal */}
+      <DividerModal
+        isOpen={isAddDividerOpen}
+        onClose={() => setIsAddDividerOpen(false)}
+        onSave={handleAddDivider}
+      />
+
+      {/* 編輯分隔段落 Modal */}
+      <DividerModal
+        isOpen={Boolean(editingDivider)}
+        onClose={() => setEditingDivider(null)}
+        initialData={
+          editingDivider
+            ? {
+                id: editingDivider.id,
+                title: editingDivider.spot_name === '分隔線' ? '' : editingDivider.spot_name,
+                ...parseDividerNotes(editingDivider.notes),
+              }
+            : null
+        }
+        onSave={handleSaveDivider}
+        onDelete={
+          editingDivider
+            ? async () => {
+                await handleDeleteItinerary(editingDivider);
+                setEditingDivider(null);
+              }
+            : undefined
+        }
       />
 
       {/* 購物模式 Modal (計算機 + 即時翻譯) */}

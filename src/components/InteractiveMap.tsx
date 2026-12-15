@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ItineraryItem, ExpenseItem } from '@/types';
+import { ItineraryItem, ExpenseItem, isDividerItem } from '@/types';
 import { Locate, Maximize2, Navigation } from 'lucide-react';
 
 interface InteractiveMapProps {
@@ -124,8 +124,8 @@ export default function InteractiveMap({
   const mapRef = useRef<L.Map | null>(null);
   const hasFittedInitialBoundsRef = useRef<boolean>(false);
 
-  // 整理有效經緯度的行程點
-  const validSpots = itinerary.filter(s => s.lat && s.lng);
+  // 整理有效經緯度的行程點（排除分隔線與段落標題）
+  const validSpots = itinerary.filter(s => !isDividerItem(s) && s.lat && s.lng);
   const routePolyline: [number, number][] = validSpots.map(s => [s.lat, s.lng]);
 
   // 預設中心點（以行程第一個點或薩爾斯堡為中心）

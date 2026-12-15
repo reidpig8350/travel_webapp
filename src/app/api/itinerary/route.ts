@@ -41,11 +41,23 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { itinerary } = await repositories(body.trip);
-    if (!body.spot_name || !body.date) return NextResponse.json({ error: 'date and spot_name are required' }, { status: 400 });
-    const item = await itinerary.add({ date: body.date, time: body.time || '', country: body.country || '',
-      city: body.city || '', spot_name: body.spot_name, category: body.category || '景點',
-      lat: Number(body.lat) || 0, lng: Number(body.lng) || 0, ticket_status: body.ticket_status || '',
-      cost_estimate: Number(body.cost_estimate) || 0, notes: body.notes || '', completed: Boolean(body.completed) });
+    const isDivider = body.category === '分隔線' || body.category === '標題';
+    if (!body.spot_name) return NextResponse.json({ error: 'spot_name is required' }, { status: 400 });
+    if (!body.date && !isDivider) return NextResponse.json({ error: 'date is required' }, { status: 400 });
+    const item = await itinerary.add({
+      date: body.date || '',
+      time: body.time || '',
+      country: body.country || '',
+      city: body.city || '',
+      spot_name: body.spot_name,
+      category: body.category || '景點',
+      lat: Number(body.lat) || 0,
+      lng: Number(body.lng) || 0,
+      ticket_status: body.ticket_status || '',
+      cost_estimate: Number(body.cost_estimate) || 0,
+      notes: body.notes || '',
+      completed: Boolean(body.completed),
+    });
     return NextResponse.json(item, { status: 201 });
   } catch (error) { return failure(error); }
 }

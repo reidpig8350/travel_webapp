@@ -6,7 +6,7 @@ export interface ItineraryItem {
   country: string;
   city: string;
   spot_name: string;
-  category: '景點' | '美食' | '交通' | '住宿' | '購物' | string;
+  category: '景點' | '美食' | '交通' | '住宿' | '購物' | '分隔線' | '標題' | string;
   lat: number;
   lng: number;
   ticket_status: string; // 未購 / 已購 / 免門票 / 需預約
@@ -16,6 +16,26 @@ export interface ItineraryItem {
 }
 
 export type NewItineraryItem = Omit<ItineraryItem, 'id' | 'rowIndex'>;
+
+export type DividerStyle = 'line-tag' | 'banner' | 'simple-line';
+
+export function isDividerItem(item: ItineraryItem): boolean {
+  return item.category === '分隔線' || item.category === '標題';
+}
+
+export function parseDividerNotes(notes: string): { style: DividerStyle; subtitle: string } {
+  if (!notes) return { style: 'line-tag', subtitle: '' };
+  const match = notes.match(/^\[style:(line-tag|banner|simple-line)\]\s*([\s\S]*)$/);
+  if (match) {
+    return { style: match[1] as DividerStyle, subtitle: match[2] || '' };
+  }
+  return { style: 'line-tag', subtitle: notes };
+}
+
+export function formatDividerNotes(style: DividerStyle, subtitle: string = ''): string {
+  const cleanSubtitle = subtitle.trim();
+  return cleanSubtitle ? `[style:${style}] ${cleanSubtitle}` : `[style:${style}]`;
+}
 
 export interface ExpenseItem {
   rowIndex?: number;
