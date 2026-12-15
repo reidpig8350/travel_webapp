@@ -20,7 +20,7 @@ interface EditItineraryModalProps {
   spot: ItineraryItem | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (updated: ItineraryItem) => Promise<void>;
+  onSave: (updated: ItineraryItem, diff?: Partial<ItineraryItem>) => Promise<void>;
   onDelete?: (spot: ItineraryItem) => Promise<void>;
 }
 
@@ -128,10 +128,18 @@ export default function EditItineraryModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData) return;
+    if (!formData || !spot) return;
     setIsSaving(true);
     try {
-      await onSave(formData);
+      // 計算差分欄位，只送出真正被編輯的資料以避免多人並發覆蓋
+      const diff: Partial<ItineraryItem> = {};
+      (Object.keys(formData) as Array<keyof ItineraryItem>).forEach(key => {
+        if (formData[key] !== spot[key]) {
+          diff[key] = formData[key] as any;
+        }
+      });
+
+      await onSave(formData, diff);
       onClose();
     } catch (err: any) {
       alert(`儲存失敗: ${err.message || '請稍後重試'}`);

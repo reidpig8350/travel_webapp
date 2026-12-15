@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ownedTrip, requireDbUser, sourceType } from '@/lib/trips';
+import { accessibleTrip, requireDbUser, sourceType } from '@/lib/trips';
 import { createSheetConnection } from '@/lib/sheetConnection';
 import { FirestoreRepository } from '@/lib/repositories/firestore';
 import { oauthSheets, itineraryValues, expenseValues } from '@/lib/repositories/sheets';
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     if (typeof body.tripId !== 'string') return NextResponse.json({ error: 'tripId is required' }, { status: 400 });
     const user = await requireDbUser();
-    const trip = await ownedTrip(user.id, body.tripId);
+    const trip = await accessibleTrip(user, body.tripId);
     if (!trip) return NextResponse.json({ error: 'Trip not found' }, { status: 404 });
     if (sourceType(trip) !== 'APP_DB') return NextResponse.json({ error: 'Only App DB trips can be exported' }, { status: 400 });
     const connection = await createSheetConnection(user.id, { grantId: body.grantId, mode: body.sheetMode || 'create',

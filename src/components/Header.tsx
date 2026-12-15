@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, Database, Settings, ChevronDown, LogOut, FileSpreadsheet } from 'lucide-react';
+import { MapPin, Database, Settings, ChevronDown, LogOut, FileSpreadsheet, Users } from 'lucide-react';
 import { WeatherInfo } from '@/types';
 
 interface HeaderProps {
@@ -14,6 +14,7 @@ interface HeaderProps {
   availableTrips: string[];
   onSelectTrip: (trip: string) => void;
   onOpenSettings: () => void;
+  onOpenMembers?: () => void;
   onOpenImport?: () => void;
   onRefreshLocation?: () => void;
   onOpenExpensesList?: () => void;
@@ -30,6 +31,7 @@ export default function Header({
   availableTrips,
   onSelectTrip,
   onOpenSettings,
+  onOpenMembers,
   onOpenImport,
   onRefreshLocation,
 }: HeaderProps) {
@@ -255,6 +257,26 @@ export default function Header({
                         <span>匯入行程</span>
                       </div>
                       <span className="text-[11px] text-sky-600 font-normal">Excel / Sheet</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* 2.6. 邀請旅伴 / 共同編輯 */}
+                {onOpenMembers && (
+                  <div className="p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        onOpenMembers();
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-indigo-50 text-indigo-900 transition-colors text-xs font-semibold cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Users className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>邀請旅伴共編</span>
+                      </div>
+                      <span className="text-[11px] text-indigo-600 font-normal">成員管理</span>
                     </button>
                   </div>
                 )}

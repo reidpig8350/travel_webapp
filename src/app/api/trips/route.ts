@@ -1,19 +1,21 @@
 import { randomUUID } from 'crypto';
-import { FieldValue } from '@google-cloud/firestore';
 import { NextResponse } from 'next/server';
 import { firestore } from '@/lib/firestore';
-import { listOwnedTrips, requireDbUser } from '@/lib/trips';
+import { listAccessibleTrips, requireDbUser } from '@/lib/trips';
 import { createSheetConnection } from '@/lib/sheetConnection';
 
 export async function GET() {
   try {
     const user = await requireDbUser();
-    const trips = await listOwnedTrips(user.id);
+    const trips = await listAccessibleTrips(user);
     return NextResponse.json({
       trips: trips.map(trip => ({
         id: trip.id,
         name: trip.name,
         dataSourceType: trip.dataSource?.type === 'GOOGLE_SHEET' ? 'google_sheet' : 'app_db',
+        role: trip.currentUserRole || 'editor',
+        isOwner: trip.ownerId === user.id,
+        membersCount: trip.members?.length || 1,
         spreadsheetUrl: trip.dataSource?.connection?.spreadsheetId
           ? `https://docs.google.com/spreadsheets/d/${trip.dataSource.connection.spreadsheetId}/edit`
           : null,
@@ -66,16 +68,30 @@ export async function POST(req: Request) {
         : null;
 
     const tripId = randomUUID();
+    const normalizedEmail = user.email.toLowerCase();
     await firestore.collection('trips').doc(tripId).set({
       id: tripId,
       name,
       ownerId: user.id,
+      ownerEmail: normalizedEmail,
+      memberEmails: [normalizedEmail],
+      memberIds: [user.id],
+      members: [
+        {
+          email: normalizedEmail,
+          userId: user.id,
+          name: user.name ?? null,
+          picture: user.picture ?? null,
+          role: 'owner',
+          addedAt: new Date().toISOString(),
+        },
+      ],
       dataSourceType: body.dataSourceType === 'google_sheet' ? 'GOOGLE_SHEET' : 'APP_DB',
       connectionId: connection?.id ?? null,
       spreadsheetId: connection?.spreadsheetId ?? null,
       itineraryTab: connection?.itineraryTab ?? null,
       expensesTab: connection?.expensesTab ?? null,
-      createdAt: FieldValue.serverTimestamp(),
+      createdAt: new Date().toISOString(),
     });
 
     return NextResponse.json(

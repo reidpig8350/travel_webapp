@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { repositories } from '@/lib/repositories';
-import { listOwnedTrips, sourceType } from '@/lib/trips';
+import { listAccessibleTrips, sourceType } from '@/lib/trips';
 
 function failure(error: unknown) {
   const message = error instanceof Error ? error.message : 'Request failed';
@@ -11,15 +11,29 @@ function failure(error: unknown) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const { trip, itinerary, userId } = await repositories(searchParams.get('trip') || undefined);
-    const [items, trips] = await Promise.all([itinerary.list(), listOwnedTrips(userId)]);
-    return NextResponse.json({ items, source: sourceType(trip) === 'GOOGLE_SHEET' ? 'google_sheets' : 'app_db',
+    const { trip, itinerary, user } = await repositories(searchParams.get('trip') || undefined);
+    const [items, trips] = await Promise.all([itinerary.list(), listAccessibleTrips(user)]);
+    return NextResponse.json({
+      items,
+      source: sourceType(trip) === 'GOOGLE_SHEET' ? 'google_sheets' : 'app_db',
       dataSourceType: sourceType(trip) === 'GOOGLE_SHEET' ? 'google_sheet' : 'app_db',
-      currentTrip: trip.name, currentTripId: trip.id, availableTrips: trips.map(item => item.name),
-      trips: trips.map(item => ({ id: item.id, name: item.name,
+      currentTrip: trip.name,
+      currentTripId: trip.id,
+      currentUserRole: trip.currentUserRole || 'editor',
+      isOwner: trip.ownerId === user.id,
+      availableTrips: trips.map(item => item.name),
+      trips: trips.map(item => ({
+        id: item.id,
+        name: item.name,
+        role: item.currentUserRole || 'editor',
+        isOwner: item.ownerId === user.id,
+        membersCount: item.members?.length || 1,
         dataSourceType: item.dataSource?.type === 'GOOGLE_SHEET' ? 'google_sheet' : 'app_db',
         spreadsheetUrl: item.dataSource?.connection?.spreadsheetId
-          ? `https://docs.google.com/spreadsheets/d/${item.dataSource.connection.spreadsheetId}/edit` : null })) });
+          ? `https://docs.google.com/spreadsheets/d/${item.dataSource.connection.spreadsheetId}/edit`
+          : null,
+      })),
+    });
   } catch (error) { return failure(error); }
 }
 

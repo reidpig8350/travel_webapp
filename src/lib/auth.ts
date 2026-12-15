@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { google } from 'googleapis';
 import { cookies } from 'next/headers';
+import { firestore } from './firestore';
 import { AUTH_COOKIE_NAME, signSessionToken, verifySessionToken, UserSession } from './authSession';
 
 export { AUTH_COOKIE_NAME, verifySessionToken };
@@ -49,21 +50,36 @@ export function getOAuthCredentials(): OAuthCredentials {
   };
 }
 
-// 檢查 Gmail 是否符合 ALLOWED_EMAILS 白名單
-export function isEmailAllowed(email: string): boolean {
+// 檢查 Gmail 是否符合白名單（靜態 ALLOWED_EMAILS 或已受邀至任一行程）
+export async function isEmailAllowed(email: string): Promise<boolean> {
   const rawList = process.env.ALLOWED_EMAILS || '';
   const allowed = rawList
     .split(',')
     .map(e => e.trim().toLowerCase())
     .filter(Boolean);
 
-  // 商業化模式不設定白名單即開放 Google 帳號註冊；若設定則維持私人部署限制
-  if (allowed.length === 0) {
+  const normalized = email.trim().toLowerCase();
+
+  // 商業化模式不設定白名單即開放 Google 帳號註冊；若設定則維持限制
+  if (allowed.length === 0 || allowed.includes(normalized)) {
     return true;
   }
 
-  const normalized = email.trim().toLowerCase();
-  return allowed.includes(normalized);
+  // 若不在靜態白名單中，檢查 Firestore trips 是否有人邀請此信箱
+  try {
+    const snap = await firestore
+      .collection('trips')
+      .where('memberEmails', 'array-contains', normalized)
+      .limit(1)
+      .get();
+    if (!snap.empty) {
+      return true;
+    }
+  } catch (err) {
+    console.error('Failed to check trip memberEmails in isEmailAllowed:', err);
+  }
+
+  return false;
 }
 
 // 建立 Google OAuth2 用戶端
@@ -104,7 +120,7 @@ export async function handleGoogleCallback(
     }
 
     const email = data.email.toLowerCase().trim();
-    const allowed = isEmailAllowed(email);
+    const allowed = await isEmailAllowed(email);
 
     if (!allowed) {
       return { allowed: false, rawEmail: email };

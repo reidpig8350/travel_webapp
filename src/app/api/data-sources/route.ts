@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { firestore } from '@/lib/firestore';
-import { requireDbUser, listOwnedTrips } from '@/lib/trips';
+import { requireDbUser, listAccessibleTrips } from '@/lib/trips';
 
 export async function GET() {
   try {
     const user = await requireDbUser();
     const [trips, connectionsSnap] = await Promise.all([
-      listOwnedTrips(user.id),
+      listAccessibleTrips(user),
       firestore
         .collection('users')
         .doc(user.id)

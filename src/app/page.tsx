@@ -13,6 +13,7 @@ import DataSourceSettingsModal from '@/components/DataSourceSettingsModal';
 import QuickImportModal from '@/components/QuickImportModal';
 import FloatingActionButton from '@/components/FloatingActionButton';
 import ShoppingModal from '@/components/ShoppingModal';
+import TripMembersModal from '@/components/TripMembersModal';
 import { ItineraryItem, NewItineraryItem, ExpenseItem, WeatherInfo, ExchangeRates } from '@/types';
 
 // 動態載入 Leaflet 地圖，防止 SSR Hydration 錯誤
@@ -60,6 +61,7 @@ export default function Home() {
   const [isExpensesListOpen, setIsExpensesListOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
+  const [isMembersOpen, setIsMembersOpen] = useState<boolean>(false);
   const [isShoppingOpen, setIsShoppingOpen] = useState<boolean>(false);
   const [prefilledExpense, setPrefilledExpense] = useState<{ amount: string; currency: 'EUR' | 'CHF' }>({
     amount: '',
@@ -239,6 +241,18 @@ export default function Home() {
     if (open) queueMicrotask(() => setIsSettingsOpen(true));
   }, []);
 
+  // 視窗切換焦點時自動重新拉取行程（多使用者即時同伴同步）
+  useEffect(() => {
+    const handleFocus = () => {
+      if (currentTripId) {
+        fetchItinerary(currentTripId);
+        fetchExpenses(currentTripId);
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [currentTripId, fetchItinerary, fetchExpenses]);
+
   // 切換旅行分頁
   const handleSelectTrip = useCallback(
     async (nextTrip: string) => {
@@ -288,14 +302,21 @@ export default function Home() {
     }
   };
 
-  // 編輯行程點儲存
-  const handleSaveItinerary = async (updated: ItineraryItem) => {
+  // 編輯行程點儲存（支援差分更新）
+  const handleSaveItinerary = async (updated: ItineraryItem, diff?: Partial<ItineraryItem>) => {
+    const payload = diff && Object.keys(diff).length > 0
+      ? { id: updated.id, trip: currentTripId, ...diff }
+      : { ...updated, trip: currentTripId };
+
     const res = await fetch('/api/itinerary', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...updated, trip: currentTripId }),
+      body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error('儲存失敗');
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || '儲存失敗');
+    }
 
     setItinerary(prev =>
       prev.map(item => (item.id === updated.id ? updated : item))
@@ -385,6 +406,7 @@ export default function Home() {
         availableTrips={availableTrips}
         onSelectTrip={handleSelectTrip}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenMembers={() => setIsMembersOpen(true)}
         onOpenImport={() => setIsImportModalOpen(true)}
         onRefreshLocation={requestUserLocation}
         onOpenExpensesList={() => setIsExpensesListOpen(true)}
@@ -518,6 +540,17 @@ export default function Home() {
         currentTrip={currentTrip}
         currentTripId={currentTripId}
         onImportSuccess={async () => {
+          await fetchItinerary(currentTripId || undefined);
+        }}
+      />
+
+      {/* 旅伴共編成員管理 Modal */}
+      <TripMembersModal
+        isOpen={isMembersOpen}
+        onClose={() => setIsMembersOpen(false)}
+        currentTrip={currentTrip}
+        currentTripId={currentTripId}
+        onMembersUpdated={async () => {
           await fetchItinerary(currentTripId || undefined);
         }}
       />
