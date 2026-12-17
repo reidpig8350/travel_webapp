@@ -13,8 +13,10 @@ import {
   Trash2,
   Loader2,
   Sparkles,
+  AlertCircle,
 } from 'lucide-react';
 import { ItineraryItem } from '@/types';
+import { useToast } from '@/context/ToastContext';
 
 interface EditItineraryModalProps {
   spot: ItineraryItem | null;
@@ -37,11 +39,14 @@ export default function EditItineraryModal({
   const [isSearchingCoord, setIsSearchingCoord] = useState(false);
   const [isParsingUrl, setIsParsingUrl] = useState(false);
   const [urlStatus, setUrlStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (spot) {
       setFormData({ ...spot });
       setUrlStatus(null);
+      setErrorMessage(null);
     }
   }, [spot, isOpen]);
 
@@ -114,13 +119,13 @@ export default function EditItineraryModal({
                 }
               : null
           );
-          alert(`已自動定位經緯度：${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`);
+          toast.success(`已自動定位經緯度：${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`);
         } else {
-          alert('未能找到該景點精確座標，可手動輸入');
+          toast.warning('未能找到該景點精確座標，可手動輸入');
         }
       }
     } catch {
-      alert('查詢座標失敗');
+      toast.error('查詢座標失敗，請檢查網路連線');
     } finally {
       setIsSearchingCoord(false);
     }
@@ -129,6 +134,7 @@ export default function EditItineraryModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData || !spot) return;
+    setErrorMessage(null);
     setIsSaving(true);
     try {
       // 計算差分欄位，只送出真正被編輯的資料以避免多人並發覆蓋
@@ -142,7 +148,7 @@ export default function EditItineraryModal({
       await onSave(formData, diff);
       onClose();
     } catch (err: any) {
-      alert(`儲存失敗: ${err.message || '請稍後重試'}`);
+      setErrorMessage(`儲存失敗: ${err.message || '請稍後重試'}`);
     } finally {
       setIsSaving(false);
     }
@@ -176,6 +182,23 @@ export default function EditItineraryModal({
 
         {/* 表單內容 */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
+          {errorMessage && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-center justify-between gap-2.5 animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span className="font-medium leading-relaxed">{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-rose-400 hover:text-rose-700 p-0.5 cursor-pointer"
+                aria-label="關閉錯誤提示"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* 景點名稱與門票狀態 (2:1 寬度比) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
@@ -342,12 +365,13 @@ export default function EditItineraryModal({
                   disabled={isDeleting || isSaving}
                   onClick={async () => {
                     if (window.confirm(`確定要刪除「${formData.spot_name}」嗎？此操作無法復原。`)) {
+                      setErrorMessage(null);
                       setIsDeleting(true);
                       try {
                         await onDelete(formData);
                         onClose();
                       } catch (err: any) {
-                        alert(`刪除失敗: ${err.message || '請稍後重試'}`);
+                        setErrorMessage(`刪除失敗: ${err.message || '請稍後重試'}`);
                       } finally {
                         setIsDeleting(false);
                       }

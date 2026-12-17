@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Check, Trash2, Loader2, Minus, LayoutGrid } from 'lucide-react';
+import { X, Check, Trash2, Loader2, Minus, LayoutGrid, AlertCircle } from 'lucide-react';
 import { DividerStyle } from '@/types';
 
 interface DividerModalProps {
@@ -29,9 +29,11 @@ export default function DividerModal({
   const [style, setStyle] = useState<DividerStyle>('line-tag');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      setErrorMessage(null);
       if (initialData) {
         setTitle(initialData.title || '');
         setSubtitle(initialData.subtitle || '');
@@ -48,6 +50,7 @@ export default function DividerModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
     setIsSubmitting(true);
     try {
       await onSave({
@@ -56,9 +59,9 @@ export default function DividerModal({
         style,
       });
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error('儲存分隔線失敗:', err);
-      alert('儲存失敗，請重試');
+      setErrorMessage(err?.message || '儲存失敗，請重試');
     } finally {
       setIsSubmitting(false);
     }
@@ -68,13 +71,14 @@ export default function DividerModal({
     if (!onDelete) return;
     if (!window.confirm('確定要刪除此分隔段落嗎？此操作無法復原。')) return;
 
+    setErrorMessage(null);
     setIsDeleting(true);
     try {
       await onDelete();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error('刪除分隔線失敗:', err);
-      alert('刪除失敗，請重試');
+      setErrorMessage(err?.message || '刪除失敗，請重試');
     } finally {
       setIsDeleting(false);
     }
@@ -111,6 +115,23 @@ export default function DividerModal({
 
         {/* 表單內容 */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {errorMessage && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-center justify-between gap-2.5 animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span className="font-medium leading-relaxed">{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-rose-400 hover:text-rose-700 p-0.5 cursor-pointer"
+                aria-label="關閉錯誤提示"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* 段落名稱 */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { ToastProvider } from '@/context/ToastContext';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -34,7 +35,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-TW" className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-      <body className="min-h-screen bg-[#fffdf8] text-gray-900">{children}</body>
+      <body className="min-h-screen bg-[#fffdf8] text-gray-900">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

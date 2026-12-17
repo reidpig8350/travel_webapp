@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, MapPin, Clock, Camera, Check, Sparkles, CreditCard, DollarSign } from 'lucide-react';
+import { X, MapPin, Clock, Camera, Check, Sparkles, CreditCard, DollarSign, AlertCircle } from 'lucide-react';
 import { ExchangeRates, ExpenseItem } from '@/types';
+import { useToast } from '@/context/ToastContext';
 
 interface ExpenseModalProps {
   isOpen: boolean;
@@ -36,10 +37,13 @@ export default function ExpenseModal({
   const [locationName, setLocationName] = useState('定位查詢中...');
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const toast = useToast();
 
   // 當開啟時，取得目前時間與位置反查地名
   useEffect(() => {
     if (isOpen) {
+      setErrorMessage(null);
       setItem('');
       setAmountOrig(initialAmount);
       setCurrency(initialCurrency);
@@ -83,10 +87,11 @@ export default function ExpenseModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!item || !amountOrig) {
-      alert('請填寫消費項目與金額');
+      toast.warning('請填寫消費項目與金額');
       return;
     }
 
+    setErrorMessage(null);
     setIsSubmitting(true);
     try {
       const now = new Date();
@@ -118,14 +123,15 @@ export default function ExpenseModal({
 
       if (res.ok) {
         const savedExpense = await res.json();
+        toast.success(`已成功記錄消費：${item}`);
         onExpenseAdded(savedExpense);
         onClose();
       } else {
         const err = await res.json();
-        alert(`記帳失敗: ${err.error || '請稍後重試'}`);
+        setErrorMessage(`記帳失敗: ${err.error || '請稍後重試'}`);
       }
     } catch {
-      alert('記帳連線失敗');
+      setErrorMessage('記帳連線失敗，請檢查網路連線');
     } finally {
       setIsSubmitting(false);
     }
@@ -160,6 +166,23 @@ export default function ExpenseModal({
 
         {/* 記帳表單 */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1 font-sans">
+          {errorMessage && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-center justify-between gap-2.5 animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span className="font-medium leading-relaxed">{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-rose-400 hover:text-rose-700 p-0.5 cursor-pointer"
+                aria-label="關閉錯誤提示"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* 即時定位地點與時間自動顯示區 */}
           <div className="p-3 rounded-2xl bg-sky-50/50 border border-sky-100 text-xs flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-sky-950">

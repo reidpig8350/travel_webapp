@@ -15,6 +15,7 @@ import QuickImportModal from '@/components/QuickImportModal';
 import FloatingActionButton from '@/components/FloatingActionButton';
 import ShoppingModal from '@/components/ShoppingModal';
 import TripMembersModal from '@/components/TripMembersModal';
+import { useToast } from '@/context/ToastContext';
 import {
   ItineraryItem,
   NewItineraryItem,
@@ -64,6 +65,7 @@ export default function Home() {
   const [isGoogleConnected, setIsGoogleConnected] = useState<boolean>(false);
   const [selectedSpot, setSelectedSpot] = useState<ItineraryItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const toast = useToast();
 
   // 彈跳視窗開關
   const [editingSpot, setEditingSpot] = useState<ItineraryItem | null>(null);
@@ -439,7 +441,7 @@ export default function Home() {
     } catch (err) {
       console.error('Failed to delete itinerary spot:', err);
       fetchItinerary(currentTripId || undefined);
-      alert('刪除行程失敗，已重新載入最新行程');
+      toast.error('刪除行程失敗，已重新載入最新行程');
     }
   };
 

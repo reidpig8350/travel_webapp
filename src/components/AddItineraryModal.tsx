@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Plus, MapPin, Search, Calendar, Clock, Tag, FileText, Loader2, Sparkles } from 'lucide-react';
+import { X, Plus, MapPin, Search, Calendar, Clock, Tag, FileText, Loader2, Sparkles, AlertCircle } from 'lucide-react';
 import { NewItineraryItem } from '@/types';
+import { useToast } from '@/context/ToastContext';
 
 interface AddItineraryModalProps {
   isOpen: boolean;
@@ -35,10 +36,13 @@ export default function AddItineraryModal({
   const [isSearchingCoord, setIsSearchingCoord] = useState(false);
   const [isParsingUrl, setIsParsingUrl] = useState(false);
   const [urlStatus, setUrlStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (isOpen) {
       setUrlStatus(null);
+      setErrorMessage(null);
     }
   }, [isOpen]);
 
@@ -89,7 +93,7 @@ export default function AddItineraryModal({
 
   const handleSearchCoordinates = async () => {
     if (!formData.spot_name) {
-      alert('請先輸入景點名稱');
+      toast.warning('請先輸入景點名稱');
       return;
     }
     setIsSearchingCoord(true);
@@ -106,13 +110,13 @@ export default function AddItineraryModal({
             country: data.country || prev.country,
             city: data.city || prev.city,
           }));
-          alert(`已自動定位經緯度：${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`);
+          toast.success(`已自動定位經緯度：${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`);
         } else {
-          alert('未能找到該景點座標，可手動輸入經緯度');
+          toast.warning('未能找到該景點座標，可手動輸入經緯度');
         }
       }
     } catch {
-      alert('查詢座標失敗');
+      toast.error('查詢座標失敗，請檢查網路連線');
     } finally {
       setIsSearchingCoord(false);
     }
@@ -121,12 +125,13 @@ export default function AddItineraryModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.spot_name) return;
+    setErrorMessage(null);
     setIsSubmitting(true);
     try {
       await onAdd(formData);
       onClose();
     } catch (err: any) {
-      alert(`新增失敗: ${err.message || '請稍後重試'}`);
+      setErrorMessage(`新增失敗: ${err.message || '請稍後重試'}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -160,6 +165,23 @@ export default function AddItineraryModal({
 
         {/* 表單內容 */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
+          {errorMessage && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-center justify-between gap-2.5 animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span className="font-medium leading-relaxed">{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-rose-400 hover:text-rose-700 p-0.5 cursor-pointer"
+                aria-label="關閉錯誤提示"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* 景點名稱與門票狀態 (2:1 寬度比) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">

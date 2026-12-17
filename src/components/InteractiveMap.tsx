@@ -6,6 +6,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ItineraryItem, ExpenseItem, isDividerItem } from '@/types';
 import { Locate, Maximize2, Navigation } from 'lucide-react';
+import { useToast } from '@/context/ToastContext';
 
 interface InteractiveMapProps {
   itinerary: ItineraryItem[];
@@ -123,6 +124,7 @@ export default function InteractiveMap({
 }: InteractiveMapProps) {
   const mapRef = useRef<L.Map | null>(null);
   const hasFittedInitialBoundsRef = useRef<boolean>(false);
+  const toast = useToast();
 
   // 整理有效經緯度的行程點（排除分隔線與段落標題）
   const validSpots = itinerary.filter(s => !isDividerItem(s) && s.lat && s.lng);
@@ -154,7 +156,7 @@ export default function InteractiveMap({
     if (userLocation && mapRef.current) {
       mapRef.current.flyTo([userLocation.lat, userLocation.lng], 15, { duration: 1 });
     } else {
-      alert('正在抓取 GPS 位置或未開啟瀏覽器定位權限');
+      toast.warning('正在抓取 GPS 位置或未開啟瀏覽器定位權限');
     }
   };
 
