@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AUTH_COOKIE_NAME, verifySessionToken } from '@/lib/authSession';
+import { getSafeUrl } from '@/lib/url';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -18,7 +19,7 @@ export async function proxy(request: NextRequest) {
       const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
       const session = await verifySessionToken(token);
       if (session) {
-        return NextResponse.redirect(new URL('/', request.url));
+        return NextResponse.redirect(getSafeUrl('/', request));
       }
     }
     return NextResponse.next();
@@ -38,7 +39,7 @@ export async function proxy(request: NextRequest) {
     }
 
     // 一般網頁重導向至 /login
-    const loginUrl = new URL('/login', request.url);
+    const loginUrl = getSafeUrl('/login', request);
     if (pathname !== '/') {
       loginUrl.searchParams.set('from', pathname);
     }

@@ -170,8 +170,8 @@ export default function InteractiveMap({
     mapRef.current.fitBounds(bounds, { padding: [50, 50] });
   };
 
-  // CARTO 底圖 API Key（若有設定則帶上金鑰以移除浮水印）
-  const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim();
+  // CARTO 底圖 API Key（若有設定則帶上金鑰以移除浮水印，預設使用專案免浮水印金鑰）
+  const cartoApiKey = (process.env.NEXT_PUBLIC_CARTO_API_KEY || 'cb1_4oh1_1_42e6d4304ec65cf713e2f1e6').trim();
   const tileUrl = cartoApiKey
     ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${cartoApiKey}`
     : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';

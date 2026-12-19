@@ -6,9 +6,10 @@ import { getCurrentUser, getOAuth2Client } from '@/lib/auth';
 import { requireDbUser } from '@/lib/trips';
 import { encryptToken } from '@/lib/tokenCrypto';
 import { firestore } from '@/lib/firestore';
+import { getSafeUrl } from '@/lib/url';
 
 export async function GET(request: NextRequest) {
-  const responseTo = (result: string) => NextResponse.redirect(new URL(`/?sheets=${result}`, request.url));
+  const responseTo = (result: string) => NextResponse.redirect(getSafeUrl(`/?sheets=${result}`, request));
   const state = request.nextUrl.searchParams.get('state');
   const stored = request.cookies.get('sheet_oauth_state')?.value;
   if (!state || !stored || state !== stored) return responseTo('invalid-state');
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri =
       process.env.GOOGLE_SHEETS_REDIRECT_URI ||
-      `${request.nextUrl.origin}/api/auth/google-sheets/callback`;
+      getSafeUrl('/api/auth/google-sheets/callback', request).toString();
     const client = getOAuth2Client(redirectUri);
     const { tokens } = await client.getToken(code);
     if (!tokens.refresh_token) throw new Error('Google did not return a refresh token');
